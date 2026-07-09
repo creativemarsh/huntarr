@@ -1,7 +1,8 @@
 'use client'
 
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import ServiceErrorHint from "../components/ServiceErrorHint";
+import { CONFIG_UPDATED_EVENT } from "../components/ProviderStatus";
 
 type Profile = {
   nombre: string;
@@ -30,12 +31,18 @@ export default function CvPanel({ initialStatus }: { initialStatus: CvStatus | n
   const [modelInfo, setModelInfo] = useState<{ proveedor: string; modelo: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const loadModelInfo = useCallback(() => {
     fetch("http://localhost:8000/api/config")
       .then(r => r.json())
       .then(d => setModelInfo({ proveedor: d.proveedor, modelo: d.modelo_escritura }))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    loadModelInfo();
+    window.addEventListener(CONFIG_UPDATED_EVENT, loadModelInfo);
+    return () => window.removeEventListener(CONFIG_UPDATED_EVENT, loadModelInfo);
+  }, [loadModelInfo]);
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from "react";
+import { CONFIG_UPDATED_EVENT } from "../components/ProviderStatus";
 
 type Config = {
   proveedor: string;
@@ -126,6 +127,7 @@ export default function ConfigForm({ initialConfig }: { initialConfig: Config | 
         setApiKeyPreview(`${apiKey.slice(0, 8)}...`);
         setApiKey("");
       }
+      window.dispatchEvent(new Event(CONFIG_UPDATED_EVENT));
     } catch {
       setSaveResult("error");
     } finally {

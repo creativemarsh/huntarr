@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import ProviderStatus from "./ProviderStatus";
 
 const nav = [
   { href: "/configuracion", label: "Configuración", icon: "⚙️" },
@@ -54,6 +55,10 @@ export default function Sidebar() {
       </nav>
 
       <div className="p-3 border-t border-zinc-800">
+        <ProviderStatus />
+      </div>
+
+      <div className="px-3 pb-3">
         <p className="text-xs text-zinc-600 px-3">v0.1.0</p>
       </div>
     </aside>
