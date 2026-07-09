@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import ServiceErrorHint from "../components/ServiceErrorHint";
+import { API_BASE } from "../lib/api";
 
 type ScoredJob = {
   id: string;
@@ -47,15 +48,15 @@ export default function IAPanel() {
 
   useEffect(() => {
     loadResults();
-    fetch("http://localhost:8000/api/ia/status")
+    fetch(`${API_BASE}/api/ia/status`)
       .then(r => r.json())
       .then(s => { if (s.running) { setRunning(true); connectSSE(); } })
       .catch(() => {});
-    fetch("http://localhost:8000/api/config")
+    fetch(`${API_BASE}/api/config`)
       .then(r => r.json())
       .then(d => setModelInfo({ proveedor: d.proveedor, modelo: d.modelo_filtro }))
       .catch(() => {});
-    fetch("http://localhost:8000/api/ia/stale")
+    fetch(`${API_BASE}/api/ia/stale`)
       .then(r => r.json())
       .then(d => setStale(d.stale === true))
       .catch(() => {});
@@ -64,7 +65,7 @@ export default function IAPanel() {
   async function loadResults() {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:8000/api/ia/results");
+      const res = await fetch(`${API_BASE}/api/ia/results`);
       const data = await res.json();
       setResults(data);
     } catch {}
@@ -73,7 +74,7 @@ export default function IAPanel() {
 
   function connectSSE() {
     if (esRef.current) esRef.current.close();
-    const es = new EventSource("http://localhost:8000/api/ia/events");
+    const es = new EventSource(`${API_BASE}/api/ia/events`);
     esRef.current = es;
 
     es.onmessage = (e) => {
@@ -107,13 +108,13 @@ export default function IAPanel() {
 
   async function handleCancel() {
     try {
-      await fetch("http://localhost:8000/api/ia/cancel", { method: "POST" });
+      await fetch(`${API_BASE}/api/ia/cancel`, { method: "POST" });
     } catch {}
   }
 
   async function handleClear() {
     try {
-      await fetch("http://localhost:8000/api/ia/scores", { method: "DELETE" });
+      await fetch(`${API_BASE}/api/ia/scores`, { method: "DELETE" });
       setResults([]);
       setStale(false);
     } catch {}
@@ -122,7 +123,7 @@ export default function IAPanel() {
   async function handleScore() {
     setError(null);
     try {
-      const res = await fetch("http://localhost:8000/api/ia/score", { method: "POST" });
+      const res = await fetch(`${API_BASE}/api/ia/score`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail ?? "Error al iniciar");
       setRunning(true);
@@ -135,7 +136,7 @@ export default function IAPanel() {
 
   async function handleFeedback(jobId: string, rating: "up" | "down") {
     try {
-      const res = await fetch(`http://localhost:8000/api/ia/feedback/${jobId}`, {
+      const res = await fetch(`${API_BASE}/api/ia/feedback/${jobId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rating }),

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from "react";
+import { API_BASE } from "../lib/api";
 
 export type ExperienciaItem = {
   empresa: string;
@@ -36,7 +37,7 @@ export type StructuredProfile = {
 };
 
 async function patchProfile(body: Record<string, unknown>) {
-  const res = await fetch("http://localhost:8000/api/cv/profile", {
+  const res = await fetch(`${API_BASE}/api/cv/profile`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

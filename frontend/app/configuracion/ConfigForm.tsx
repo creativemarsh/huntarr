@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { CONFIG_UPDATED_EVENT } from "../components/ProviderStatus";
+import { API_BASE } from "../lib/api";
 
 type Config = {
   proveedor: string;
@@ -82,7 +83,7 @@ export default function ConfigForm({ initialConfig }: { initialConfig: Config | 
   async function fetchOllamaModels() {
     setLoadingModels(true);
     try {
-      const res = await fetch("http://localhost:8000/api/providers/ollama/models");
+      const res = await fetch(`${API_BASE}/api/providers/ollama/models`);
       if (!res.ok) throw new Error();
       const data = await res.json();
       setOllamaModels(data.models);
@@ -114,7 +115,7 @@ export default function ConfigForm({ initialConfig }: { initialConfig: Config | 
       };
       if (apiKey) body.api_key = apiKey;
 
-      const res = await fetch("http://localhost:8000/api/config", {
+      const res = await fetch(`${API_BASE}/api/config`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -143,7 +144,7 @@ export default function ConfigForm({ initialConfig }: { initialConfig: Config | 
       const testBody: Record<string, string> = { proveedor };
       if (proveedor === "openrouter" && apiKey) testBody.api_key = apiKey;
       if (proveedor === "ollama") testBody.ollama_base_url = ollamaUrl;
-      const res = await fetch("http://localhost:8000/api/config/test", {
+      const res = await fetch(`${API_BASE}/api/config/test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(testBody),

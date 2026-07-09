@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from "react";
+import { API_BASE } from "../lib/api";
 
 type SearchConfig = {
   terminos_auto: string[];
@@ -62,7 +63,7 @@ export default function SearchConfigForm({ initialConfig }: { initialConfig: Sea
     setSaving(true);
     setSaveResult(null);
     try {
-      const res = await fetch("http://localhost:8000/api/search/config", {
+      const res = await fetch(`${API_BASE}/api/search/config`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

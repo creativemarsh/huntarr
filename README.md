@@ -75,7 +75,7 @@ Abrir dos terminales:
 # Terminal 1 — backend
 cd backend
 .venv\Scripts\activate
-uvicorn main:app --reload
+uvicorn main:app --reload --host 0.0.0.0
 ```
 
 ```powershell
@@ -85,6 +85,17 @@ npm run dev
 ```
 
 Luego abrir [http://localhost:3000](http://localhost:3000).
+
+### Acceder desde el celular (misma red WiFi)
+
+1. Averigua la IP local del PC: `ipconfig` → busca `IPv4 Address` (ej. `192.168.1.126`).
+2. Arranca ambos servidores como arriba — `--host 0.0.0.0` y `npm run dev` ya escuchan en todas las interfaces.
+3. Si Windows Firewall bloquea la conexión, permite los puertos 3000 y 8000 en red privada:
+   ```powershell
+   New-NetFirewallRule -DisplayName "Huntarr Frontend" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow -Profile Private
+   New-NetFirewallRule -DisplayName "Huntarr Backend" -Direction Inbound -LocalPort 8000 -Protocol TCP -Action Allow -Profile Private
+   ```
+4. Desde el celular (misma WiFi), abrir `http://<IP-del-PC>:3000` (ej. `http://192.168.1.126:3000`).
 
 ---
 

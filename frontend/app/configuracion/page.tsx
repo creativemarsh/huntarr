@@ -1,9 +1,10 @@
 import ConfigForm from "./ConfigForm";
 import SearchConfigForm from "./SearchConfigForm";
+import { API_BASE } from "../lib/api";
 
 async function getConfig() {
   try {
-    const res = await fetch("http://localhost:8000/api/config", { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/config`, { cache: "no-store" });
     if (!res.ok) return null;
     return res.json();
   } catch { return null; }
@@ -11,7 +12,7 @@ async function getConfig() {
 
 async function getSearchConfig() {
   try {
-    const res = await fetch("http://localhost:8000/api/search/config", { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/search/config`, { cache: "no-store" });
     if (!res.ok) return null;
     return res.json();
   } catch { return null; }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo } from "react";
+import { API_BASE } from "../lib/api";
 
 type Job = {
   id: string;
@@ -40,7 +41,7 @@ export default function HistorialOfertas() {
   async function loadJobs() {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:8000/api/scraper/jobs");
+      const res = await fetch(`${API_BASE}/api/scraper/jobs`);
       const data = await res.json();
       setAllJobs(data);
     } catch {}
@@ -49,7 +50,7 @@ export default function HistorialOfertas() {
 
   async function handleClear() {
     try {
-      await fetch("http://localhost:8000/api/scraper/jobs", { method: "DELETE" });
+      await fetch(`${API_BASE}/api/scraper/jobs`, { method: "DELETE" });
       setAllJobs([]);
     } catch {}
   }

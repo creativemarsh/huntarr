@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from "react";
+import { API_BASE } from "../lib/api";
 
 type Job = {
   id: string;
@@ -26,7 +27,7 @@ export default function ScrapingEnVivo({ onDone }: Props) {
   const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
-    fetch("http://localhost:8000/api/scraper/status")
+    fetch(`${API_BASE}/api/scraper/status`)
       .then(r => r.json())
       .then(s => { if (s.running) { setRunning(true); connectSSE(); } })
       .catch(() => {});
@@ -34,7 +35,7 @@ export default function ScrapingEnVivo({ onDone }: Props) {
 
   function connectSSE() {
     if (esRef.current) esRef.current.close();
-    const es = new EventSource("http://localhost:8000/api/scraper/events");
+    const es = new EventSource(`${API_BASE}/api/scraper/events`);
     esRef.current = es;
 
     es.onmessage = (e) => {
@@ -61,7 +62,7 @@ export default function ScrapingEnVivo({ onDone }: Props) {
 
   async function handleCancel() {
     try {
-      await fetch("http://localhost:8000/api/scraper/cancel", { method: "POST" });
+      await fetch(`${API_BASE}/api/scraper/cancel`, { method: "POST" });
     } catch {}
   }
 
@@ -70,7 +71,7 @@ export default function ScrapingEnVivo({ onDone }: Props) {
     setJobs([]);
     setTotal(null);
     try {
-      const res = await fetch("http://localhost:8000/api/scraper/start", { method: "POST" });
+      const res = await fetch(`${API_BASE}/api/scraper/start`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail ?? "Error al iniciar");
       setRunning(true);

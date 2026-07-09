@@ -4,6 +4,7 @@ import { useRef, useState, useEffect, useCallback } from "react";
 import ServiceErrorHint from "../components/ServiceErrorHint";
 import { CONFIG_UPDATED_EVENT } from "../components/ProviderStatus";
 import StructuredSections, { ExperienciaItem, EducacionItem, ProyectoItem } from "./StructuredSections";
+import { API_BASE } from "../lib/api";
 
 type Profile = {
   nombre: string;
@@ -39,7 +40,7 @@ export default function CvPanel({ initialStatus }: { initialStatus: CvStatus | n
   const fileRef = useRef<HTMLInputElement>(null);
 
   const loadModelInfo = useCallback(() => {
-    fetch("http://localhost:8000/api/config")
+    fetch(`${API_BASE}/api/config`)
       .then(r => r.json())
       .then(d => setModelInfo({ proveedor: d.proveedor, modelo: d.modelo_escritura }))
       .catch(() => {});
@@ -61,7 +62,7 @@ export default function CvPanel({ initialStatus }: { initialStatus: CvStatus | n
     form.append("file", file);
 
     try {
-      const res = await fetch("http://localhost:8000/api/cv/upload", { method: "POST", body: form });
+      const res = await fetch(`${API_BASE}/api/cv/upload`, { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail ?? "Error al subir");
       setStatus(s => ({ ...s, cv_uploaded: true, profile_extracted: false, profile: null }));
@@ -78,7 +79,7 @@ export default function CvPanel({ initialStatus }: { initialStatus: CvStatus | n
     setExtracting(true);
     setExtractResult(null);
     try {
-      const res = await fetch("http://localhost:8000/api/cv/extract", { method: "POST" });
+      const res = await fetch(`${API_BASE}/api/cv/extract`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail ?? "Error al extraer");
       setStatus(s => ({ ...s, profile_extracted: true, profile: data.profile }));
@@ -212,7 +213,7 @@ function ProfileViewer({ profile, onSave }: { profile: Profile; onSave: (p: Prof
     setSaving(true);
     setSaveMsg(null);
     try {
-      const res = await fetch("http://localhost:8000/api/cv/profile", {
+      const res = await fetch(`${API_BASE}/api/cv/profile`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(draft),
@@ -237,7 +238,7 @@ function ProfileViewer({ profile, onSave }: { profile: Profile; onSave: (p: Prof
     const current = (profile as any)[field] as string[];
     const updated = current.filter((i: string) => i !== item);
     try {
-      const res = await fetch("http://localhost:8000/api/cv/profile", {
+      const res = await fetch(`${API_BASE}/api/cv/profile`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [field]: updated }),
@@ -360,7 +361,7 @@ function SobreMiSection({
     setSaving(true);
     setSaveMsg(null);
     try {
-      const res = await fetch("http://localhost:8000/api/cv/profile", {
+      const res = await fetch(`${API_BASE}/api/cv/profile`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sobre_mi: text }),
@@ -379,7 +380,7 @@ function SobreMiSection({
     setSuggested([]);
     setSelected(new Set());
     try {
-      const res = await fetch("http://localhost:8000/api/cv/suggest-roles", { method: "POST" });
+      const res = await fetch(`${API_BASE}/api/cv/suggest-roles`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail ?? "Error");
       setSuggested(data.roles ?? []);
@@ -394,7 +395,7 @@ function SobreMiSection({
     const roles = Array.from(selected);
     if (!roles.length) return;
     try {
-      const res = await fetch("http://localhost:8000/api/cv/profile", {
+      const res = await fetch(`${API_BASE}/api/cv/profile`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ cargo_objetivo: [...cargosActuales, ...roles] }),

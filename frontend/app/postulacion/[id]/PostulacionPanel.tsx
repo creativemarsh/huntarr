@@ -47,7 +47,9 @@ type DocumentoResponse = {
   pdfs_disponibles: boolean;
 };
 
-const API = "http://localhost:8000/api";
+import { API_BASE } from "../../lib/api";
+
+const API = `${API_BASE}/api`;
 
 export default function PostulacionPanel({
   ofertaId,

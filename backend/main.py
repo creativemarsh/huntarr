@@ -12,7 +12,9 @@ app = FastAPI(title="Huntarr API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    # ponytail: wildcard is fine here — no cookies/credentials are used, and this
+    # is a single-user local tool, not a multi-tenant service.
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )

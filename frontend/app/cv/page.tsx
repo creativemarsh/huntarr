@@ -1,8 +1,9 @@
 import CvPanel from "./CvPanel";
+import { API_BASE } from "../lib/api";
 
 async function getCvStatus() {
   try {
-    const res = await fetch("http://localhost:8000/api/cv/status", {
+    const res = await fetch(`${API_BASE}/api/cv/status`, {
       cache: "no-store",
     });
     if (!res.ok) return null;

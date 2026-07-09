@@ -1,5 +1,6 @@
 import Link from "next/link";
 import PostulacionPanel from "./PostulacionPanel";
+import { API_BASE } from "../../lib/api";
 
 type OfertaSummary = {
   id: string;
@@ -10,7 +11,7 @@ type OfertaSummary = {
 
 async function getOferta(id: string): Promise<OfertaSummary | null> {
   try {
-    const res = await fetch("http://localhost:8000/api/scraper/jobs", { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/scraper/jobs`, { cache: "no-store" });
     if (!res.ok) return null;
     const jobs: Array<{ id: string; titulo: string; empresa: string; url: string }> = await res.json();
     const job = jobs.find((j) => j.id === id);
@@ -23,7 +24,7 @@ async function getOferta(id: string): Promise<OfertaSummary | null> {
 
 async function getDocumento(id: string) {
   try {
-    const res = await fetch(`http://localhost:8000/api/documentos/${id}`, { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/documentos/${id}`, { cache: "no-store" });
     if (!res.ok) return null;
     return res.json();
   } catch {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useCallback } from "react";
+import { API_BASE } from "../lib/api";
 
 export const CONFIG_UPDATED_EVENT = "huntarr:config-updated";
 
@@ -28,7 +29,7 @@ export default function ProviderStatus() {
   const [switching, setSwitching] = useState(false);
 
   const load = useCallback(() => {
-    fetch("http://localhost:8000/api/config", { cache: "no-store" })
+    fetch(`${API_BASE}/api/config`, { cache: "no-store" })
       .then(res => { if (!res.ok) throw new Error(); return res.json(); })
       .then(data => { setConfig(data); setOffline(false); })
       .catch(() => setOffline(true));
@@ -50,7 +51,7 @@ export default function ProviderStatus() {
     const previous = config;
     setConfig({ ...config, proveedor });
     try {
-      const res = await fetch("http://localhost:8000/api/config", {
+      const res = await fetch(`${API_BASE}/api/config`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ proveedor }),
