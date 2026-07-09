@@ -47,10 +47,43 @@ def extract_profile() -> Profile:
   "resumen": "resumen profesional de 2 oraciones basado en el CV",
   "ubicacion": "ciudad o país donde reside o busca trabajo el candidato, inferido del CV",
   "graduado": false,
-  "ano_graduacion": null
+  "ano_graduacion": null,
+  "email": "email de contacto si aparece, si no vacío",
+  "telefono": "teléfono de contacto si aparece, si no vacío",
+  "linkedin": "URL de LinkedIn u otro portafolio si aparece, si no vacío",
+  "experiencia": [
+    {{
+      "empresa": "nombre de la empresa",
+      "cargo": "cargo ocupado",
+      "ubicacion": "ciudad/país si aparece, si no vacío",
+      "fecha_inicio": "tal como aparece en el CV (ej: 'Marzo 2022')",
+      "fecha_fin": "tal como aparece en el CV, o 'Actualidad' si sigue vigente",
+      "bullets": ["logro o responsabilidad tal como está escrito en el CV, uno por entrada"]
+    }}
+  ],
+  "educacion_detallada": [
+    {{
+      "institucion": "nombre de la institución",
+      "titulo": "título o grado obtenido/en curso",
+      "ubicacion": "ciudad/país si aparece, si no vacío",
+      "fecha_inicio": "tal como aparece en el CV",
+      "fecha_fin": "tal como aparece en el CV, o 'Actualidad' si sigue en curso",
+      "detalle": "honores, GPA, ramos relevantes u otro detalle si aparece, si no vacío"
+    }}
+  ],
+  "proyectos": [
+    {{
+      "nombre": "nombre del proyecto o actividad",
+      "fecha": "tal como aparece en el CV, si no vacío",
+      "bullets": ["logro o descripción tal como está escrito en el CV"]
+    }}
+  ]
 }}
 
 REGLAS IMPORTANTES:
+
+0. experiencia, educacion_detallada, proyectos: usa ÚNICAMENTE información que ya está escrita en el CV, palabra por palabra cuando sea posible. NO inventes empresas, cargos, fechas, instituciones ni logros que no estén explícitamente en el texto. Si el CV no tiene una sección de proyectos, devuelve una lista vacía.
+   Mantén el mismo orden en que aparecen en el CV (normalmente cronológico inverso, el más reciente primero). No reordenes.
 
 1. experiencia_anos: años de experiencia laboral real (prácticas/internships cuentan parcialmente). Si es estudiante sin experiencia, pon 0.
 

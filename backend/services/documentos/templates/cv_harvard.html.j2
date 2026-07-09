@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="{{ draft.idioma }}">
+<head>
+<meta charset="utf-8">
+<title>CV — {{ profile.nombre }}</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-size: 10.5pt;
+    line-height: 1.35;
+    color: #1a1a1a;
+    margin: 0;
+    padding: 0;
+  }
+  .header { text-align: center; margin-bottom: 10px; }
+  .header h1 { font-size: 19pt; margin: 0 0 3px; letter-spacing: 0.5px; font-weight: normal; }
+  .header .contact { font-size: 9pt; color: #333; }
+  .header .contact span:not(:last-child)::after { content: " | "; color: #999; }
+  .resumen { font-size: 10pt; text-align: center; margin: 0 0 4px; font-style: italic; color: #333; }
+  h2.section {
+    font-size: 10.5pt;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px solid #1a1a1a;
+    margin: 14px 0 6px;
+    padding-bottom: 2px;
+    font-weight: normal;
+  }
+  .entry { margin-bottom: 8px; }
+  .entry-row { display: flex; justify-content: space-between; font-weight: bold; }
+  .entry-sub { display: flex; justify-content: space-between; font-style: italic; font-size: 9.5pt; color: #333; }
+  ul.bullets { margin: 3px 0 0; padding-left: 16px; }
+  ul.bullets li { margin-bottom: 2px; }
+  .skills-row { margin-bottom: 3px; }
+  .skills-row .label { font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>{{ profile.nombre }}</h1>
+  <div class="contact">
+    {% if profile.ubicacion %}<span>{{ profile.ubicacion }}</span>{% endif %}
+    {% if profile.email %}<span>{{ profile.email }}</span>{% endif %}
+    {% if profile.telefono %}<span>{{ profile.telefono }}</span>{% endif %}
+    {% if profile.linkedin %}<span>{{ profile.linkedin }}</span>{% endif %}
+  </div>
+</div>
+
+{% if draft.resumen_perfil %}
+<p class="resumen">{{ draft.resumen_perfil }}</p>
+{% endif %}
+
+{% if draft.educacion %}
+<h2 class="section">{{ labels.education }}</h2>
+{% for edu in draft.educacion %}
+<div class="entry">
+  <div class="entry-row">
+    <span>{{ edu.institucion }}</span>
+    <span>{{ edu.ubicacion }}</span>
+  </div>
+  <div class="entry-sub">
+    <span>{{ edu.titulo }}</span>
+    {% if edu.fecha_inicio or edu.fecha_fin %}
+    <span>{{ edu.fecha_inicio }}{% if edu.fecha_inicio %} – {% endif %}{{ edu.fecha_fin if (edu.fecha_fin and edu.fecha_fin.lower() != 'actualidad') else labels.present }}</span>
+    {% endif %}
+  </div>
+  {% if edu.detalle %}<p style="margin: 2px 0 0; font-size: 9.5pt;">{{ edu.detalle }}</p>{% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+{% if draft.experiencia %}
+<h2 class="section">{{ labels.experience }}</h2>
+{% for exp in draft.experiencia %}
+<div class="entry">
+  <div class="entry-row">
+    <span>{{ exp.empresa }}</span>
+    <span>{{ exp.ubicacion }}</span>
+  </div>
+  <div class="entry-sub">
+    <span>{{ exp.cargo }}</span>
+    {% if exp.fecha_inicio or exp.fecha_fin %}
+    <span>{{ exp.fecha_inicio }}{% if exp.fecha_inicio %} – {% endif %}{{ exp.fecha_fin if (exp.fecha_fin and exp.fecha_fin.lower() != 'actualidad') else labels.present }}</span>
+    {% endif %}
+  </div>
+  {% if exp.bullets %}
+  <ul class="bullets">
+    {% for b in exp.bullets %}<li>{{ b }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+{% if draft.proyectos %}
+<h2 class="section">{{ labels.projects }}</h2>
+{% for proy in draft.proyectos %}
+<div class="entry">
+  <div class="entry-row">
+    <span>{{ proy.nombre }}</span>
+    <span>{{ proy.fecha }}</span>
+  </div>
+  {% if proy.bullets %}
+  <ul class="bullets">
+    {% for b in proy.bullets %}<li>{{ b }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+{% if draft.skills or profile.idiomas %}
+<h2 class="section">{{ labels.skills }}</h2>
+{% if draft.skills %}
+<div class="skills-row"><span class="label">{{ labels.skills }}: </span>{{ draft.skills|join(", ") }}</div>
+{% endif %}
+{% if profile.idiomas %}
+<div class="skills-row"><span class="label">{{ labels.languages }}: </span>{{ profile.idiomas|join(", ") }}</div>
+{% endif %}
+{% endif %}
+
+</body>
+</html>

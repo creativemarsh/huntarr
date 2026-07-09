@@ -3,6 +3,7 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 import ServiceErrorHint from "../components/ServiceErrorHint";
 import { CONFIG_UPDATED_EVENT } from "../components/ProviderStatus";
+import StructuredSections, { ExperienciaItem, EducacionItem, ProyectoItem } from "./StructuredSections";
 
 type Profile = {
   nombre: string;
@@ -14,6 +15,12 @@ type Profile = {
   resumen: string;
   ubicacion: string;
   sobre_mi: string;
+  email: string;
+  telefono: string;
+  linkedin: string;
+  experiencia: ExperienciaItem[];
+  educacion_detallada: EducacionItem[];
+  proyectos: ProyectoItem[];
 };
 
 type CvStatus = {
@@ -177,6 +184,14 @@ export default function CvPanel({ initialStatus }: { initialStatus: CvStatus | n
               : s
             )
           }
+        />
+      )}
+
+      {/* Contacto, experiencia, educación detallada, proyectos — usados para generar CV/carta por oferta */}
+      {status.profile && (
+        <StructuredSections
+          profile={status.profile}
+          onSave={(updated) => setStatus(s => ({ ...s, profile: updated }))}
         />
       )}
 

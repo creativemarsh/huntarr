@@ -15,7 +15,7 @@ from services.cv.extractor import (
     PROFILE_PATH,
 )
 from services.search.config import populate_from_profile
-from models.profile import Profile
+from models.profile import EducacionItem, ExperienciaItem, Profile, ProyectoItem
 
 ROOT = Path(__file__).parent.parent.parent
 
@@ -34,6 +34,12 @@ class ProfileUpdate(BaseModel):
     graduado: Optional[bool] = None
     ano_graduacion: Optional[int] = None
     sobre_mi: Optional[str] = None
+    email: Optional[str] = None
+    telefono: Optional[str] = None
+    linkedin: Optional[str] = None
+    experiencia: Optional[list[ExperienciaItem]] = None
+    educacion_detallada: Optional[list[EducacionItem]] = None
+    proyectos: Optional[list[ProyectoItem]] = None
 
 
 @router.get("/cv/status")

@@ -1,6 +1,42 @@
 from pydantic import BaseModel, field_validator
 
 
+def _coerce_bullets(v):
+    if v is None:
+        return []
+    if isinstance(v, str):
+        return [v] if v.strip() else []
+    return v
+
+
+class ExperienciaItem(BaseModel):
+    empresa: str = ""
+    cargo: str = ""
+    ubicacion: str = ""
+    fecha_inicio: str = ""
+    fecha_fin: str = ""
+    bullets: list[str] = []
+
+    _coerce = field_validator("bullets", mode="before")(_coerce_bullets)
+
+
+class EducacionItem(BaseModel):
+    institucion: str = ""
+    titulo: str = ""
+    ubicacion: str = ""
+    fecha_inicio: str = ""
+    fecha_fin: str = ""
+    detalle: str = ""
+
+
+class ProyectoItem(BaseModel):
+    nombre: str = ""
+    fecha: str = ""
+    bullets: list[str] = []
+
+    _coerce = field_validator("bullets", mode="before")(_coerce_bullets)
+
+
 class Profile(BaseModel):
     nombre: str = ""
     cargo_objetivo: list[str] = []
@@ -13,6 +49,12 @@ class Profile(BaseModel):
     graduado: bool = False
     ano_graduacion: int | None = None
     sobre_mi: str = ""
+    email: str = ""
+    telefono: str = ""
+    linkedin: str = ""
+    experiencia: list[ExperienciaItem] = []
+    educacion_detallada: list[EducacionItem] = []
+    proyectos: list[ProyectoItem] = []
 
     @field_validator("educacion", "resumen", "nombre", mode="before")
     @classmethod
@@ -32,7 +74,7 @@ class Profile(BaseModel):
             return [v] if v.strip() else []
         return v
 
-    @field_validator("sobre_mi", "ubicacion", mode="before")
+    @field_validator("sobre_mi", "ubicacion", "email", "telefono", "linkedin", mode="before")
     @classmethod
     def coerce_optional_str(cls, v):
         if v is None:
@@ -40,3 +82,12 @@ class Profile(BaseModel):
         if isinstance(v, list):
             return " ".join(str(i) for i in v)
         return v
+
+    @field_validator("experiencia", "educacion_detallada", "proyectos", mode="before")
+    @classmethod
+    def coerce_to_item_list(cls, v):
+        if v is None:
+            return []
+        if isinstance(v, list):
+            return v
+        return []

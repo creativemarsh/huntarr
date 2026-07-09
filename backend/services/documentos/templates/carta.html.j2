@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ draft.idioma }}">
+<head>
+<meta charset="utf-8">
+<title>Carta — {{ profile.nombre }}</title>
+<style>
+  body {
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-size: 11pt;
+    line-height: 1.6;
+    color: #1a1a1a;
+    margin: 0;
+    padding: 0;
+  }
+  .fecha { text-align: right; margin-bottom: 24px; }
+  p { margin: 0 0 14px; }
+</style>
+</head>
+<body>
+<div class="fecha">{{ fecha }}</div>
+{% for parrafo in draft.carta.split('\n\n') %}
+{% if parrafo.strip() %}<p>{{ parrafo.strip() }}</p>{% endif %}
+{% endfor %}
+</body>
+</html>

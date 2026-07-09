@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useMemo } from "react";
+import Link from "next/link";
 import ServiceErrorHint from "../components/ServiceErrorHint";
 
 type ScoredJob = {
@@ -378,6 +379,15 @@ function ScoredJobCard({
             {expanded ? "Menos" : "Ver más"}
           </button>
         </div>
+      </div>
+
+      <div className="flex items-center justify-end border-t border-zinc-800 pt-2">
+        <Link
+          href={`/postulacion/${job.id}`}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-violet-600/20 hover:text-violet-300 text-zinc-300 border border-zinc-700 hover:border-violet-500/40 transition-colors"
+        >
+          📄 Generar CV y carta
+        </Link>
       </div>
 
       {expanded && job.descripcion && (

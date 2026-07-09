@@ -8,8 +8,8 @@ Herramienta local de búsqueda de empleo con IA. Scrapea ofertas de trabajo, las
 
 1. **Scraping** — busca ofertas en Indeed, LinkedIn, GetOnBoard y otros portales usando los términos configurados.
 2. **Scoring con IA** — evalúa cada oferta del 0 al 100 según tu perfil (experiencia, skills, ubicación, idiomas). Opcionalmente añade criterio propio: detecta red flags y valor de transición.
-3. **Adaptación de CV** — genera un CV en Markdown/HTML adaptado al lenguaje de cada oferta aprobada.
-4. **Carta de presentación** — genera una carta personalizada por oferta.
+3. **Adaptación de CV** — genera un CV con formato tipo Harvard (PDF) adaptado al idioma de cada oferta aprobada, editable antes de exportar.
+4. **Carta de presentación** — genera una carta personalizada por oferta, también exportable a PDF.
 5. **Perfil** — extrae tu perfil desde tu CV en PDF y te permite editarlo desde la interfaz.
 
 ---
@@ -45,9 +45,11 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 pip install python-jobspy --no-deps
+playwright install chromium
 ```
 
 > `python-jobspy` se instala sin deps porque su `numpy==1.26.3` no compila en Python 3.12+.
+> `playwright install chromium` descarga el navegador que usa el backend para exportar el CV y la carta a PDF — sin este paso, "Exportar PDF" falla.
 
 ### Frontend
 
@@ -89,10 +91,10 @@ Luego abrir [http://localhost:3000](http://localhost:3000).
 ## Primeros pasos
 
 1. Ir a **Configuración** y elegir proveedor (Ollama o OpenRouter), modelos y términos de búsqueda.
-2. Subir tu CV en la sección **CV** — el perfil se extrae automáticamente.
+2. Subir tu CV en la sección **CV** — el perfil se extrae automáticamente. Revisa/completa Contacto, Experiencia, Educación y Proyectos ahí: son la base del CV que se genera por oferta.
 3. Ir a **Ofertas** y hacer scraping.
 4. Ir a **IA** y calificar las ofertas scrapeadas.
-5. Las ofertas con score alto quedan disponibles para generar CV adaptado y carta.
+5. En cada oferta calificada, usar **Generar CV y carta** para crear, editar y exportar a PDF un CV y una carta adaptados a esa oferta.
 
 ---
 
