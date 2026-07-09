@@ -20,6 +20,31 @@ _DEFAULTS = {
     "criterio_ia_enabled": False,
 }
 
+# Modelos por defecto para cada proveedor, usados cuando el usuario aún no
+# guardó una selección propia para ese proveedor.
+DEFAULT_MODELS = {
+    "ollama": {"filtro": "deepseek-r1:8b", "escritura": "phi3.5"},
+    "openrouter": {"filtro": "openrouter/auto", "escritura": "openrouter/auto"},
+}
+
+
+def _resolve_modelos(user: dict) -> dict:
+    """Modelos guardados por proveedor, migrando el formato plano legacy
+    (modelo_filtro/modelo_escritura sin distinguir proveedor)."""
+    import copy
+    modelos = copy.deepcopy(DEFAULT_MODELS)
+    if "modelos" in user:
+        for proveedor, valores in user["modelos"].items():
+            if proveedor in modelos:
+                modelos[proveedor].update(valores)
+    elif "modelo_filtro" in user or "modelo_escritura" in user:
+        legacy_proveedor = user.get("proveedor", "ollama")
+        if "modelo_filtro" in user:
+            modelos[legacy_proveedor]["filtro"] = user["modelo_filtro"]
+        if "modelo_escritura" in user:
+            modelos[legacy_proveedor]["escritura"] = user["modelo_escritura"]
+    return modelos
+
 
 def _load_config() -> dict:
     import copy
@@ -33,12 +58,9 @@ def _load_config() -> dict:
             cfg["openrouter"]["api_key"] = user["openrouter_api_key"]
         if "ollama_base_url" in user:
             cfg["ollama"]["base_url"] = user["ollama_base_url"]
-        if "modelo_filtro" in user:
-            cfg["modelos"]["filtro"] = user["modelo_filtro"]
-        if "modelo_escritura" in user:
-            cfg["modelos"]["escritura"] = user["modelo_escritura"]
         if "criterio_ia_enabled" in user:
             cfg["criterio_ia_enabled"] = user["criterio_ia_enabled"]
+        cfg["modelos"] = _resolve_modelos(user)[cfg["proveedor"]]
     return cfg
 
 

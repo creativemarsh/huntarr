@@ -9,6 +9,7 @@ type Config = {
   api_key_preview: string | null;
   modelo_filtro: string;
   modelo_escritura: string;
+  modelos?: Record<string, { filtro: string; escritura: string }>;
   ollama_base_url: string;
   criterio_ia_enabled: boolean;
 };
@@ -95,9 +96,10 @@ export default function ConfigForm({ initialConfig }: { initialConfig: Config | 
 
   function handleProveedorChange(p: string) {
     setProveedor(p);
+    const saved = initialConfig?.modelos?.[p];
     const d = DEFAULT_MODELS[p as keyof typeof DEFAULT_MODELS];
-    setModeloFiltro(d.filtro);
-    setModeloEscritura(d.escritura);
+    setModeloFiltro(saved?.filtro ?? d.filtro);
+    setModeloEscritura(saved?.escritura ?? d.escritura);
     setTestResult(null);
   }
 

@@ -6,7 +6,7 @@ import requests
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from services.llm.client import _load_config
+from services.llm.client import _load_config, _resolve_modelos
 
 ROOT = Path(__file__).parent.parent.parent
 USER_CONFIG_PATH = ROOT / "data" / "user_config.json"
@@ -40,12 +40,15 @@ def _save_user_config(data: dict) -> None:
 def get_config():
     user = _load_user_config()
     api_key_raw = user.get("openrouter_api_key", "")
+    proveedor = user.get("proveedor", "ollama")
+    modelos = _resolve_modelos(user)
     return {
-        "proveedor": user.get("proveedor", "ollama"),
+        "proveedor": proveedor,
         "api_key_set": bool(api_key_raw),
         "api_key_preview": f"{api_key_raw[:8]}..." if api_key_raw else None,
-        "modelo_filtro": user.get("modelo_filtro", "deepseek-r1:8b"),
-        "modelo_escritura": user.get("modelo_escritura", "phi3.5"),
+        "modelo_filtro": modelos[proveedor]["filtro"],
+        "modelo_escritura": modelos[proveedor]["escritura"],
+        "modelos": modelos,
         "ollama_base_url": user.get("ollama_base_url", "http://localhost:11434"),
         "criterio_ia_enabled": user.get("criterio_ia_enabled", False),
     }
@@ -57,16 +60,22 @@ def save_config(body: ConfigUpdate):
         raise HTTPException(400, f"Proveedor inválido. Opciones: {PROVIDERS}")
 
     user = _load_user_config()
+    modelos = _resolve_modelos(user)
+    user.pop("modelo_filtro", None)
+    user.pop("modelo_escritura", None)
+
     user["proveedor"] = body.proveedor
 
     if body.api_key is not None:
         user["openrouter_api_key"] = body.api_key
 
     if body.modelo_filtro is not None:
-        user["modelo_filtro"] = body.modelo_filtro
+        modelos[body.proveedor]["filtro"] = body.modelo_filtro
 
     if body.modelo_escritura is not None:
-        user["modelo_escritura"] = body.modelo_escritura
+        modelos[body.proveedor]["escritura"] = body.modelo_escritura
+
+    user["modelos"] = modelos
 
     if body.ollama_base_url is not None:
         user["ollama_base_url"] = body.ollama_base_url
