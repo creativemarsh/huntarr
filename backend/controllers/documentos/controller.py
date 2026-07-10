@@ -1,15 +1,77 @@
+import asyncio
+import json
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from models.documento import DocumentoDraft
 from models.profile import EducacionItem, ExperienciaItem, ProyectoItem
 from services.cv.extractor import get_profile
+from services.documentos import batch as batch_svc
 from services.documentos import generator
 
 router = APIRouter()
+
+
+class BatchGenerarBody(BaseModel):
+    oferta_ids: list[str]
+
+
+@router.post("/documentos/batch/generar")
+def batch_generar(body: BatchGenerarBody):
+    if not body.oferta_ids:
+        raise HTTPException(400, "No se especificaron ofertas")
+    started = batch_svc.start(body.oferta_ids)
+    if not started:
+        raise HTTPException(409, "Ya hay una generación en lote en curso")
+    return {"ok": True, "total": len(body.oferta_ids)}
+
+
+@router.get("/documentos/batch/status")
+def batch_status():
+    return batch_svc.get_state()
+
+
+@router.post("/documentos/batch/cancel")
+def batch_cancel():
+    cancelled = batch_svc.cancel()
+    if not cancelled:
+        raise HTTPException(409, "No hay generación en lote en curso")
+    return {"ok": True}
+
+
+@router.get("/documentos/batch/events")
+async def batch_events():
+    async def generate():
+        idx = 0
+        while True:
+            new = batch_svc.get_new_results(idx)
+            for r in new:
+                yield f"data: {json.dumps({'type': 'item', 'result': r})}\n\n"
+            idx += len(new)
+
+            state = batch_svc.get_state()
+
+            if state["current"]:
+                yield f"data: {json.dumps({'type': 'progress', 'current': state['processed'], 'total': state['total'], 'titulo': state['current']})}\n\n"
+
+            if state["error"]:
+                yield f"data: {json.dumps({'type': 'error', 'message': state['error']})}\n\n"
+                break
+
+            if state["done"] and not new:
+                yield f"data: {json.dumps({'type': 'done', 'total': state['processed']})}\n\n"
+                break
+
+            await asyncio.sleep(0.8)
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 def _oferta_summary(oferta: dict) -> dict:

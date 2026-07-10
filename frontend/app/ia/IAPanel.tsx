@@ -20,6 +20,8 @@ type ScoredJob = {
   feedback?: "up" | "down" | null;
 };
 
+type BatchResult = { oferta_id: string; titulo: string; status: "generated" | "skipped" | "error"; message: string };
+
 function scoreBadge(score: number) {
   if (score >= 80) return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
   if (score >= 60) return "bg-yellow-500/15 text-yellow-400 border-yellow-500/30";
@@ -45,14 +47,18 @@ export default function IAPanel() {
   const [modelInfo, setModelInfo]     = useState<{ proveedor: string; modelo: string } | null>(null);
   const [stale, setStale]             = useState(false);
   const [generadas, setGeneradas]     = useState<Set<string>>(new Set());
+  const [selected, setSelected]       = useState<Set<string>>(new Set());
+  const [batchRunning, setBatchRunning] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+  const [batchTitulo, setBatchTitulo] = useState("");
+  const [batchError, setBatchError]   = useState<string | null>(null);
+  const [batchSummary, setBatchSummary] = useState<string | null>(null);
   const esRef = useRef<EventSource | null>(null);
+  const batchEsRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
     loadResults();
-    fetch(`${API_BASE}/api/documentos/generados`)
-      .then(r => r.json())
-      .then(d => setGeneradas(new Set<string>(d.ids ?? [])))
-      .catch(() => {});
+    loadGeneradas();
     fetch(`${API_BASE}/api/ia/status`)
       .then(r => r.json())
       .then(s => { if (s.running) { setRunning(true); connectSSE(); } })
@@ -75,6 +81,14 @@ export default function IAPanel() {
       setResults(data);
     } catch {}
     setLoading(false);
+  }
+
+  async function loadGeneradas() {
+    try {
+      const res = await fetch(`${API_BASE}/api/documentos/generados`);
+      const data = await res.json();
+      setGeneradas(new Set<string>(data.ids ?? []));
+    } catch {}
   }
 
   function connectSSE() {
@@ -148,6 +162,73 @@ export default function IAPanel() {
       });
       const data = await res.json();
       setResults(prev => prev.map(r => r.id === jobId ? { ...r, feedback: data.rating ?? null } : r));
+    } catch {}
+  }
+
+  function toggleSelect(id: string) {
+    setSelected(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  function connectBatchSSE() {
+    if (batchEsRef.current) batchEsRef.current.close();
+    const es = new EventSource(`${API_BASE}/api/documentos/batch/events`);
+    batchEsRef.current = es;
+
+    let generated = 0, skipped = 0, failed = 0;
+
+    es.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === "item") {
+        const r: BatchResult = msg.result;
+        if (r.status === "generated") generated++;
+        else if (r.status === "skipped") skipped++;
+        else failed++;
+      } else if (msg.type === "progress") {
+        setBatchTitulo(msg.titulo);
+        setBatchProgress({ current: msg.current, total: msg.total });
+      } else if (msg.type === "done") {
+        setBatchRunning(false);
+        setBatchTitulo("");
+        setBatchSummary(`Generados: ${generated} · Omitidos (editados): ${skipped} · Errores: ${failed}`);
+        setSelected(new Set());
+        loadGeneradas();
+        es.close();
+      } else if (msg.type === "error") {
+        setBatchError(msg.message);
+        setBatchRunning(false);
+        es.close();
+      }
+    };
+
+    es.onerror = () => { setBatchRunning(false); es.close(); };
+  }
+
+  async function handleBatchGenerate() {
+    setBatchError(null);
+    setBatchSummary(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/documentos/batch/generar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ oferta_ids: Array.from(selected) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail ?? "Error al iniciar");
+      setBatchRunning(true);
+      setBatchProgress(null);
+      connectBatchSSE();
+    } catch (e) {
+      setBatchError(e instanceof Error ? e.message : "Error al iniciar generación en lote");
+    }
+  }
+
+  async function handleBatchCancel() {
+    try {
+      await fetch(`${API_BASE}/api/documentos/batch/cancel`, { method: "POST" });
     } catch {}
   }
 
@@ -296,11 +377,86 @@ export default function IAPanel() {
         </div>
       )}
 
+      {/* Selección y generación en lote */}
+      {!loading && filtered.length > 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 space-y-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-3 text-xs text-zinc-400">
+              <span>{selected.size} seleccionada(s)</span>
+              <button
+                onClick={() => setSelected(new Set(filtered.map(j => j.id)))}
+                className="text-violet-400 hover:text-violet-300 transition-colors"
+              >
+                Seleccionar visibles
+              </button>
+              {selected.size > 0 && (
+                <button onClick={() => setSelected(new Set())} className="text-zinc-500 hover:text-zinc-300 transition-colors">
+                  Deseleccionar
+                </button>
+              )}
+            </div>
+            {batchRunning ? (
+              <button
+                onClick={handleBatchCancel}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-red-400 hover:bg-zinc-800 border border-zinc-700 transition-colors"
+              >
+                Cancelar
+              </button>
+            ) : (
+              <button
+                onClick={handleBatchGenerate}
+                disabled={selected.size === 0}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  selected.size === 0
+                    ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
+                    : "bg-violet-600 hover:bg-violet-500 text-white"
+                }`}
+              >
+                📄 Generar seleccionadas ({selected.size})
+              </button>
+            )}
+          </div>
+
+          {batchRunning && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs text-zinc-400">
+                <span className="w-1.5 h-1.5 bg-violet-400 rounded-full animate-pulse" />
+                {batchTitulo ? <span>Generando: <span className="text-zinc-200 font-mono truncate">{batchTitulo}</span></span> : "Iniciando..."}
+              </div>
+              {batchProgress && (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs text-zinc-500">
+                    <span>{batchProgress.current} / {batchProgress.total}</span>
+                    <span>{Math.round((batchProgress.current / batchProgress.total) * 100)}%</span>
+                  </div>
+                  <div className="h-1 bg-zinc-800 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-violet-500 rounded-full transition-all duration-300"
+                      style={{ width: `${(batchProgress.current / batchProgress.total) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {batchSummary && <p className="text-xs text-emerald-400">✓ {batchSummary}</p>}
+          {batchError && <p className="text-xs text-red-400">✗ {batchError}</p>}
+        </div>
+      )}
+
       {/* Lista */}
       {!loading && filtered.length > 0 ? (
         <div className="space-y-3">
           {filtered.map(job => (
-            <ScoredJobCard key={job.id} job={job} onFeedback={handleFeedback} generado={generadas.has(job.id)} />
+            <ScoredJobCard
+              key={job.id}
+              job={job}
+              onFeedback={handleFeedback}
+              generado={generadas.has(job.id)}
+              selected={selected.has(job.id)}
+              onToggleSelect={() => toggleSelect(job.id)}
+            />
           ))}
         </div>
       ) : !loading && results.length > 0 ? (
@@ -317,18 +473,28 @@ function ScoredJobCard({
   job,
   onFeedback,
   generado,
+  selected,
+  onToggleSelect,
 }: {
   job: ScoredJob;
   onFeedback: (id: string, rating: "up" | "down") => void;
   generado: boolean;
+  selected: boolean;
+  onToggleSelect: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2">
+    <div className={`bg-zinc-900 border rounded-xl p-4 space-y-2 ${selected ? "border-violet-500/50" : "border-zinc-800"}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={onToggleSelect}
+              className="shrink-0 accent-violet-500 w-3.5 h-3.5"
+            />
             <a
               href={job.url}
               target="_blank"
