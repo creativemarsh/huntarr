@@ -38,6 +38,17 @@ const RECENCY_OPTIONS: { value: Recency; label: string; days: number }[] = [
   { value: "30d", label: "Último mes",       days: 30 },
 ];
 
+function formatDay(day: string): string {
+  if (day === "Sin fecha") return day;
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  if (day === today) return "Hoy";
+  if (day === yesterday) return "Ayer";
+  return new Date(`${day}T00:00:00`).toLocaleDateString("es-CL", {
+    day: "numeric", month: "long", year: "numeric",
+  });
+}
+
 export default function HistorialOfertas() {
   const [allJobs, setAllJobs]               = useState<Job[]>([]);
   const [loading, setLoading]               = useState(true);
@@ -148,6 +159,16 @@ export default function HistorialOfertas() {
     return jobs;
   }, [allJobs, search, locationFilter, recency, fuenteFilter, mostrarArchivadas, seguimiento]);
 
+  const groupedJobs = useMemo(() => {
+    const groups = new Map<string, Job[]>();
+    for (const job of filteredJobs) {
+      const day = job.fecha_scrape ? job.fecha_scrape.slice(0, 10) : "Sin fecha";
+      if (!groups.has(day)) groups.set(day, []);
+      groups.get(day)!.push(job);
+    }
+    return Array.from(groups.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [filteredJobs]);
+
   const hasFilters = search.trim() !== "" || locationFilter !== "" || recency !== "all" || fuenteFilter !== "";
 
   return (
@@ -237,17 +258,26 @@ export default function HistorialOfertas() {
         </div>
       )}
 
-      {/* Lista */}
+      {/* Lista, agrupada por fecha de scrape */}
       {loading ? null : filteredJobs.length > 0 ? (
-        <div className="space-y-3">
-          {filteredJobs.map(job => (
-            <JobCard
-              key={job.id}
-              job={job}
-              generado={generadas.has(job.id)}
-              seguimiento={seguimiento[job.id] ?? { estado: null, archivado: false }}
-              onUpdate={(patch) => updateSeguimiento(job.id, patch)}
-            />
+        <div className="space-y-6">
+          {groupedJobs.map(([day, jobs]) => (
+            <div key={day} className="space-y-3">
+              <h3 className="text-xs font-semibold text-zinc-500 uppercase tracking-wide">
+                {formatDay(day)} · {jobs.length}
+              </h3>
+              <div className="space-y-3">
+                {jobs.map(job => (
+                  <JobCard
+                    key={job.id}
+                    job={job}
+                    generado={generadas.has(job.id)}
+                    seguimiento={seguimiento[job.id] ?? { estado: null, archivado: false }}
+                    onUpdate={(patch) => updateSeguimiento(job.id, patch)}
+                  />
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       ) : allJobs.length > 0 ? (
