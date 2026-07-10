@@ -115,6 +115,13 @@ REGLAS IMPORTANTES:
 
 5. ubicacion: usa el país o ciudad que aparece en el CV; si no hay dato claro, deja vacío.
 
+6. skills: sé EXHAUSTIVO. No te limites a una sección "Skills" o "Habilidades" dedicada — escanea TODO el CV:
+   - Lenguajes de programación, frameworks y librerías mencionados en cualquier parte (experiencia, proyectos, educación).
+   - Bases de datos, herramientas, plataformas cloud (AWS, GCP, Azure), IDEs y software especializado.
+   - Metodologías (Scrum, Agile, TDD) y certificaciones técnicas si aparecen.
+   - Revisa cada bullet de experiencia y cada proyecto: si nombran una tecnología o herramienta específica, inclúyela aunque no esté repetida en la sección de skills.
+   Solo incluye lo que esté explícitamente mencionado en el CV — no infieras ni agregues tecnologías relacionadas que no aparezcan.
+
 CV:
 {cv_text}
 
