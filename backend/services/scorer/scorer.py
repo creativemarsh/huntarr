@@ -82,6 +82,7 @@ Criterios de puntuación base:
 Penalizaciones obligatorias (aplica SIEMPRE, no son opcionales):
 
 AÑOS DE EXPERIENCIA:
+- Lee la descripción COMPLETA de principio a fin antes de responder — el requisito de años puede estar en cualquier parte, no solo al inicio.
 - Busca en "Basic Qualifications", "Required", "Requisitos" o secciones similares si hay un requisito de años (ej: "3+ years", "4+ años", "mínimo 5 años").
 - Ignora el lenguaje motivacional ("si recién estás comenzando", "don't let it stop you", etc.) — ese texto NO cancela los requisitos duros.
 - Si la oferta requiere MÁS años de los que tiene el candidato ({experiencia_anos} años), aplica esta escala de penalización sobre el score base:
@@ -254,7 +255,7 @@ def _score_job(job: dict, profile: Profile, criterio_ia: bool = False) -> dict:
         empresa=job.get("empresa", ""),
         oferta_ubicacion=job.get("ubicacion", "") or "No especificada",
         remoto_str=remoto_str,
-        descripcion=job.get("descripcion", "")[:1500],
+        descripcion=job.get("descripcion", "")[:4000],
         criterio_ia_section=_CRITERIO_IA_FIELD if criterio_ia else "",
     )
     try:

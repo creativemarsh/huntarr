@@ -197,7 +197,7 @@ def generate_draft(oferta: dict, profile: Profile, idioma: str | None = None) ->
         proyectos_texto=_format_proyectos(profile),
         titulo=oferta.get("titulo", ""),
         empresa=oferta.get("empresa", ""),
-        descripcion=(oferta.get("descripcion", "") or "")[:3000],
+        descripcion=(oferta.get("descripcion", "") or "")[:5000],
         idioma_instruction=idioma_instruction,
         nombre=profile.nombre,
     )
