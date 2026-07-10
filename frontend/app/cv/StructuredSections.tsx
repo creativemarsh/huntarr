@@ -31,6 +31,7 @@ export type StructuredProfile = {
   email: string;
   telefono: string;
   linkedin: string;
+  github: string;
   experiencia: ExperienciaItem[];
   educacion_detallada: EducacionItem[];
   proyectos: ProyectoItem[];
@@ -127,12 +128,12 @@ function SectionHeader({
 
 function ContactoSection<T extends StructuredProfile>({ profile, onSave }: { profile: T; onSave: (p: T) => void }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ email: profile.email, telefono: profile.telefono, linkedin: profile.linkedin });
+  const [draft, setDraft] = useState({ email: profile.email, telefono: profile.telefono, linkedin: profile.linkedin, github: profile.github });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function startEdit() {
-    setDraft({ email: profile.email, telefono: profile.telefono, linkedin: profile.linkedin });
+    setDraft({ email: profile.email, telefono: profile.telefono, linkedin: profile.linkedin, github: profile.github });
     setEditing(true);
     setError(null);
   }
@@ -156,16 +157,18 @@ function ContactoSection<T extends StructuredProfile>({ profile, onSave }: { pro
       <SectionHeader title="Contacto" editing={editing} onEdit={startEdit} onCancel={() => setEditing(false)} onSave={handleSave} saving={saving} />
 
       {!editing ? (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div><p className="text-xs text-zinc-500 mb-1">Email</p><p className="text-sm text-zinc-200">{profile.email || "—"}</p></div>
           <div><p className="text-xs text-zinc-500 mb-1">Teléfono</p><p className="text-sm text-zinc-200">{profile.telefono || "—"}</p></div>
           <div><p className="text-xs text-zinc-500 mb-1">LinkedIn</p><p className="text-sm text-zinc-200">{profile.linkedin || "—"}</p></div>
+          <div><p className="text-xs text-zinc-500 mb-1">GitHub</p><p className="text-sm text-zinc-200">{profile.github || "—"}</p></div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <TextInput label="Email" value={draft.email} onChange={(v) => setDraft((d) => ({ ...d, email: v }))} />
           <TextInput label="Teléfono" value={draft.telefono} onChange={(v) => setDraft((d) => ({ ...d, telefono: v }))} />
           <TextInput label="LinkedIn / portafolio" value={draft.linkedin} onChange={(v) => setDraft((d) => ({ ...d, linkedin: v }))} />
+          <TextInput label="GitHub" value={draft.github} onChange={(v) => setDraft((d) => ({ ...d, github: v }))} />
         </div>
       )}
       {error && <p className="text-xs text-red-400">{error}</p>}

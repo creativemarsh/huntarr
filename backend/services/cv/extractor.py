@@ -51,6 +51,7 @@ def extract_profile() -> Profile:
   "email": "email de contacto si aparece, si no vacío",
   "telefono": "teléfono de contacto si aparece, si no vacío",
   "linkedin": "URL de LinkedIn u otro portafolio si aparece, si no vacío",
+  "github": "URL de GitHub si aparece, si no vacío",
   "experiencia": [
     {{
       "empresa": "nombre de la empresa",

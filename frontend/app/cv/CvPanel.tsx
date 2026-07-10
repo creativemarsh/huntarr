@@ -19,6 +19,7 @@ type Profile = {
   email: string;
   telefono: string;
   linkedin: string;
+  github: string;
   experiencia: ExperienciaItem[];
   educacion_detallada: EducacionItem[];
   proyectos: ProyectoItem[];

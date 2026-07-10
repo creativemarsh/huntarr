@@ -52,6 +52,7 @@ class Profile(BaseModel):
     email: str = ""
     telefono: str = ""
     linkedin: str = ""
+    github: str = ""
     experiencia: list[ExperienciaItem] = []
     educacion_detallada: list[EducacionItem] = []
     proyectos: list[ProyectoItem] = []
@@ -74,7 +75,7 @@ class Profile(BaseModel):
             return [v] if v.strip() else []
         return v
 
-    @field_validator("sobre_mi", "ubicacion", "email", "telefono", "linkedin", mode="before")
+    @field_validator("sobre_mi", "ubicacion", "email", "telefono", "linkedin", "github", mode="before")
     @classmethod
     def coerce_optional_str(cls, v):
         if v is None:

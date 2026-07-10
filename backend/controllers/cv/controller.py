@@ -37,6 +37,7 @@ class ProfileUpdate(BaseModel):
     email: Optional[str] = None
     telefono: Optional[str] = None
     linkedin: Optional[str] = None
+    github: Optional[str] = None
     experiencia: Optional[list[ExperienciaItem]] = None
     educacion_detallada: Optional[list[EducacionItem]] = None
     proyectos: Optional[list[ProyectoItem]] = None
