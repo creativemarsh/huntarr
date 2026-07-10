@@ -44,6 +44,8 @@ Empresa: {empresa}
 Descripción:
 {descripcion}
 
+INSTRUCCIÓN DE IDIOMA: {idioma_instruction}
+
 Devuelve SOLO este JSON:
 {{
   "idioma": "<código de idioma de 2 letras del título/descripción de la oferta, ej 'es' o 'en'>",
@@ -71,6 +73,26 @@ REGLAS ESTRICTAS (no son opcionales):
 6. educacion y proyectos: TODO el documento debe quedar en el MISMO idioma detectado — no dejes partes en el idioma original del CV. "educacion" debe tener EXACTAMENTE un objeto por cada educación listada arriba, en el MISMO ORDEN; traduce "titulo" y "detalle" al idioma detectado (institución, ubicación y fechas NO se traducen, se mantienen igual). "proyectos" debe tener EXACTAMENTE un objeto por cada proyecto listado arriba, en el MISMO ORDEN; traduce "nombre" y cada bullet al idioma detectado. No inventes contenido nuevo, solo traduce/adapta lo que ya existe.
 
 Devuelve SOLO el JSON, sin texto adicional."""
+
+_IDIOMA_PROMPT = """Detecta el idioma más adecuado para escribir un CV y carta de presentación dirigidos a esta oferta de trabajo.
+Título: {titulo}
+Descripción:
+{descripcion}
+
+Devuelve SOLO este JSON:
+{{"idioma": "<código de idioma de 2 letras, ej 'es' o 'en'>"}}"""
+
+
+def sugerir_idioma(oferta: dict) -> str:
+    cfg = _load_config()
+    result = chat_json(
+        model=cfg["modelos"]["escritura"],
+        prompt=_IDIOMA_PROMPT.format(
+            titulo=oferta.get("titulo", ""),
+            descripcion=(oferta.get("descripcion", "") or "")[:1500],
+        ),
+    )
+    return (str(result.get("idioma", "es")).strip() or "es")[:2].lower()
 
 
 def find_oferta(oferta_id: str) -> dict | None:
@@ -146,7 +168,12 @@ def _format_proyectos(profile: Profile) -> str:
     return "\n".join(lines)
 
 
-def generate_draft(oferta: dict, profile: Profile) -> DocumentoDraft:
+def generate_draft(oferta: dict, profile: Profile, idioma: str | None = None) -> DocumentoDraft:
+    idioma_instruction = (
+        f'El idioma para TODO el documento debe ser "{idioma}" — no lo detectes, usa exactamente este código en el campo "idioma" y escribe todo el contenido en ese idioma.'
+        if idioma else
+        "Detecta el idioma más adecuado a partir del título/descripción de la oferta."
+    )
     prompt = _PROMPT.format(
         resumen=profile.resumen or "(sin resumen)",
         skills=", ".join(profile.skills) or "(sin skills registradas)",
@@ -156,6 +183,7 @@ def generate_draft(oferta: dict, profile: Profile) -> DocumentoDraft:
         titulo=oferta.get("titulo", ""),
         empresa=oferta.get("empresa", ""),
         descripcion=(oferta.get("descripcion", "") or "")[:3000],
+        idioma_instruction=idioma_instruction,
         nombre=profile.nombre,
     )
 
@@ -168,7 +196,7 @@ def generate_draft(oferta: dict, profile: Profile) -> DocumentoDraft:
     except (_requests.exceptions.ConnectionError, _requests.exceptions.Timeout) as e:
         raise GenerationError("No se pudo conectar con el servicio de IA. Verifica el modelo en Configuración.") from e
 
-    idioma = (str(result.get("idioma", "es")).strip() or "es")[:2].lower()
+    idioma = idioma or (str(result.get("idioma", "es")).strip() or "es")[:2].lower()
 
     tailored_bullets = result.get("experiencia_bullets", [])
     experiencia: list[ExperienciaItem] = []

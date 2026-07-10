@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import ServiceErrorHint from "../../components/ServiceErrorHint";
 
@@ -66,13 +66,31 @@ export default function PostulacionPanel({
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [idioma, setIdioma] = useState<"es" | "en">("es");
+  const [idiomaSugerido, setIdiomaSugerido] = useState<"es" | "en" | null>(null);
+
+  useEffect(() => {
+    fetch(`${API}/documentos/${ofertaId}/idioma-sugerido`)
+      .then((r) => r.json())
+      .then((d) => {
+        const sugerido = d.idioma === "en" ? "en" : "es";
+        setIdiomaSugerido(sugerido);
+        setIdioma(sugerido);
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ofertaId]);
 
   async function handleGenerate() {
     setGenerating(true);
     setError(null);
     setConfirmRegen(false);
     try {
-      const res = await fetch(`${API}/documentos/${ofertaId}/generar`, { method: "POST" });
+      const res = await fetch(`${API}/documentos/${ofertaId}/generar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idioma }),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail ?? "Error al generar");
       setDraft(data.draft);
@@ -153,6 +171,7 @@ export default function PostulacionPanel({
           Genera un CV adaptado y una carta de presentación para esta oferta, a partir de tu perfil en{" "}
           <Link href="/cv" className="text-violet-400 hover:text-violet-300 transition-colors">Mi CV</Link>.
         </p>
+        <IdiomaSelector value={idioma} onChange={setIdioma} sugerido={idiomaSugerido} />
         <button
           onClick={handleGenerate}
           disabled={generating}
@@ -205,6 +224,8 @@ export default function PostulacionPanel({
             </button>
           </div>
         </div>
+
+        <IdiomaSelector value={idioma} onChange={setIdioma} sugerido={idiomaSugerido} />
 
         {!confirmRegen ? (
           <button onClick={handleRegenerarClick} disabled={generating} className="text-xs text-zinc-500 hover:text-red-400 transition-colors">
@@ -310,6 +331,38 @@ export default function PostulacionPanel({
         />
       </section>
 
+    </div>
+  );
+}
+
+function IdiomaSelector({
+  value,
+  onChange,
+  sugerido,
+}: {
+  value: "es" | "en";
+  onChange: (v: "es" | "en") => void;
+  sugerido: "es" | "en" | null;
+}) {
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="text-zinc-500">Idioma:</span>
+      {(["es", "en"] as const).map((opt) => (
+        <button
+          key={opt}
+          onClick={() => onChange(opt)}
+          className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+            value === opt
+              ? "bg-violet-600/20 text-violet-300 border border-violet-500/30"
+              : "bg-zinc-800 text-zinc-400 border border-zinc-700 hover:border-zinc-500"
+          }`}
+        >
+          {opt === "es" ? "Español" : "English"}
+        </button>
+      ))}
+      {sugerido && (
+        <span className="text-zinc-600">sugerencia IA: {sugerido === "es" ? "Español" : "English"}</span>
+      )}
     </div>
   );
 }

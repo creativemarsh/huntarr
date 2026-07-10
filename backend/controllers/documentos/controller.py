@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -30,8 +32,12 @@ def _pdfs_disponibles(oferta_id: str) -> bool:
     return generator.pdf_path("cv", oferta_id).exists() and generator.pdf_path("carta", oferta_id).exists()
 
 
+class GenerarBody(BaseModel):
+    idioma: Optional[str] = None
+
+
 @router.post("/documentos/{oferta_id}/generar")
-def generar_documento(oferta_id: str):
+def generar_documento(oferta_id: str, body: Optional[GenerarBody] = None):
     oferta = _find_oferta_or_404(oferta_id)
     profile = get_profile()
     if not profile:
@@ -44,11 +50,21 @@ def generar_documento(oferta_id: str):
         )
 
     try:
-        draft = generator.generate_draft(oferta, profile)
+        draft = generator.generate_draft(oferta, profile, idioma=body.idioma if body else None)
     except generator.GenerationError as e:
         raise HTTPException(502, str(e))
 
     return {"draft": draft.model_dump(), "oferta": _oferta_summary(oferta), "pdfs_disponibles": False}
+
+
+@router.get("/documentos/{oferta_id}/idioma-sugerido")
+def idioma_sugerido(oferta_id: str):
+    oferta = _find_oferta_or_404(oferta_id)
+    try:
+        idioma = generator.sugerir_idioma(oferta)
+    except Exception:
+        idioma = "es"
+    return {"idioma": idioma}
 
 
 @router.get("/documentos/{oferta_id}")
