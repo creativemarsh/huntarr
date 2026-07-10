@@ -12,6 +12,7 @@ ROOT = Path(__file__).parent.parent.parent
 USER_CONFIG_PATH = ROOT / "data" / "user_config.json"
 
 PROVIDERS = ["ollama", "openrouter"]
+DEFAULT_ORDEN_SECCIONES = ["resumen", "skills", "proyectos", "experiencia", "educacion"]
 
 router = APIRouter()
 
@@ -23,6 +24,7 @@ class ConfigUpdate(BaseModel):
     modelo_escritura: Optional[str] = None
     ollama_base_url: Optional[str] = None
     criterio_ia_enabled: Optional[bool] = None
+    orden_secciones: Optional[list[str]] = None
 
 
 def _load_user_config() -> dict:
@@ -48,6 +50,7 @@ def get_config():
         "modelo_escritura": user.get("modelo_escritura", "phi3.5"),
         "ollama_base_url": user.get("ollama_base_url", "http://localhost:11434"),
         "criterio_ia_enabled": user.get("criterio_ia_enabled", False),
+        "orden_secciones": user.get("orden_secciones", DEFAULT_ORDEN_SECCIONES),
     }
 
 
@@ -73,6 +76,9 @@ def save_config(body: ConfigUpdate):
 
     if body.criterio_ia_enabled is not None:
         user["criterio_ia_enabled"] = body.criterio_ia_enabled
+
+    if body.orden_secciones is not None:
+        user["orden_secciones"] = body.orden_secciones
 
     _save_user_config(user)
     return {"ok": True}

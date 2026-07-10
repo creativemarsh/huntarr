@@ -49,11 +49,13 @@
   </div>
 </div>
 
-{% if draft.resumen_perfil %}
+{% for seccion in orden_secciones %}
+
+{% if seccion == 'resumen' and draft.resumen_perfil %}
 <p class="resumen">{{ draft.resumen_perfil }}</p>
 {% endif %}
 
-{% if draft.educacion %}
+{% if seccion == 'educacion' and draft.educacion %}
 <h2 class="section">{{ labels.education }}</h2>
 {% for edu in draft.educacion %}
 <div class="entry">
@@ -72,7 +74,7 @@
 {% endfor %}
 {% endif %}
 
-{% if draft.experiencia %}
+{% if seccion == 'experiencia' and draft.experiencia %}
 <h2 class="section">{{ labels.experience }}</h2>
 {% for exp in draft.experiencia %}
 <div class="entry">
@@ -95,7 +97,7 @@
 {% endfor %}
 {% endif %}
 
-{% if draft.proyectos %}
+{% if seccion == 'proyectos' and draft.proyectos %}
 <h2 class="section">{{ labels.projects }}</h2>
 {% for proy in draft.proyectos %}
 <div class="entry">
@@ -112,7 +114,7 @@
 {% endfor %}
 {% endif %}
 
-{% if draft.skills or profile.idiomas %}
+{% if seccion == 'skills' and (draft.skills or profile.idiomas) %}
 <h2 class="section">{{ labels.skills }}</h2>
 {% if draft.skills %}
 <div class="skills-row"><span class="label">{{ labels.skills }}: </span>{{ draft.skills|join(", ") }}</div>
@@ -121,6 +123,8 @@
 <div class="skills-row"><span class="label">{{ labels.languages }}: </span>{{ profile.idiomas|join(", ") }}</div>
 {% endif %}
 {% endif %}
+
+{% endfor %}
 
 </body>
 </html>

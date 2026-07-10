@@ -14,6 +14,9 @@ ROOT = Path(__file__).parent.parent.parent
 DRAFTS_DIR = ROOT / "data" / "state" / "documentos"
 OUTPUT_DIR = ROOT / "data" / "output" / "documentos"
 TEMPLATES_DIR = Path(__file__).parent / "templates"
+USER_CONFIG_PATH = ROOT / "data" / "user_config.json"
+
+DEFAULT_ORDEN_SECCIONES = ["resumen", "skills", "proyectos", "experiencia", "educacion"]
 
 _jinja_env = Environment(
     loader=FileSystemLoader(str(TEMPLATES_DIR)),
@@ -129,6 +132,18 @@ def delete_draft(oferta_id: str) -> None:
 
 def pdf_path(kind: Literal["cv", "carta"], oferta_id: str) -> Path:
     return OUTPUT_DIR / f"{kind}_{oferta_id}.pdf"
+
+
+def _orden_secciones() -> list[str]:
+    if USER_CONFIG_PATH.exists():
+        try:
+            data = json.loads(USER_CONFIG_PATH.read_text(encoding="utf-8"))
+            orden = data.get("orden_secciones")
+            if isinstance(orden, list) and orden:
+                return orden
+        except Exception:
+            pass
+    return list(DEFAULT_ORDEN_SECCIONES)
 
 
 _LABELS = {
@@ -260,7 +275,9 @@ def render_pdf(oferta_id: str, draft: DocumentoDraft, profile: Profile, oferta: 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     labels = _LABELS.get(draft.idioma, _LABELS["es"])
-    cv_html = _jinja_env.get_template("cv_harvard.html.j2").render(profile=profile, draft=draft, labels=labels)
+    cv_html = _jinja_env.get_template("cv_harvard.html.j2").render(
+        profile=profile, draft=draft, labels=labels, orden_secciones=_orden_secciones()
+    )
     carta_html = _jinja_env.get_template("carta.html.j2").render(
         profile=profile,
         draft=draft,

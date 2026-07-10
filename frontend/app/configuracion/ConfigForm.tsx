@@ -12,7 +12,18 @@ type Config = {
   modelo_escritura: string;
   ollama_base_url: string;
   criterio_ia_enabled: boolean;
+  orden_secciones: string[];
 };
+
+const SECCION_LABELS: Record<string, string> = {
+  resumen: "Quién soy (resumen)",
+  skills: "Habilidades técnicas",
+  proyectos: "Proyectos",
+  experiencia: "Experiencia laboral",
+  educacion: "Educación y certificaciones",
+};
+
+const DEFAULT_ORDEN_SECCIONES = ["resumen", "skills", "proyectos", "experiencia", "educacion"];
 
 const DEFAULT_MODELS = {
   ollama:     { filtro: "deepseek-r1:8b", escritura: "phi3.5" },
@@ -68,6 +79,7 @@ export default function ConfigForm({ initialConfig }: { initialConfig: Config | 
   const [ollamaModels,    setOllamaModels]    = useState<string[]>([]);
   const [loadingModels,   setLoadingModels]   = useState(false);
   const [criterioIa,      setCriterioIa]      = useState(initialConfig?.criterio_ia_enabled ?? false);
+  const [ordenSecciones,  setOrdenSecciones]  = useState<string[]>(initialConfig?.orden_secciones ?? DEFAULT_ORDEN_SECCIONES);
   const [saving,          setSaving]          = useState(false);
   const [saveResult,      setSaveResult]      = useState<"ok" | "error" | null>(null);
   const [testing,         setTesting]         = useState(false);
@@ -94,6 +106,16 @@ export default function ConfigForm({ initialConfig }: { initialConfig: Config | 
     }
   }
 
+  function moveSeccion(index: number, direction: -1 | 1) {
+    setOrdenSecciones((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
   function handleProveedorChange(p: string) {
     setProveedor(p);
     const d = DEFAULT_MODELS[p as keyof typeof DEFAULT_MODELS];
@@ -106,12 +128,13 @@ export default function ConfigForm({ initialConfig }: { initialConfig: Config | 
     setSaving(true);
     setSaveResult(null);
     try {
-      const body: Record<string, string | boolean> = {
+      const body: Record<string, string | boolean | string[]> = {
         proveedor,
         modelo_filtro: modeloFiltro,
         modelo_escritura: modeloEscritura,
         ollama_base_url: ollamaUrl,
         criterio_ia_enabled: criterioIa,
+        orden_secciones: ordenSecciones,
       };
       if (apiKey) body.api_key = apiKey;
 
@@ -326,6 +349,42 @@ export default function ConfigForm({ initialConfig }: { initialConfig: Config | 
             Usa más tokens por oferta. Con modelos pequeños (&lt;7B) el criterio puede ser genérico.
           </p>
         )}
+      </section>
+
+      {/* Orden del CV */}
+      <section className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 space-y-3">
+        <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-widest">Orden del CV</h2>
+        <p className="text-xs text-zinc-500">
+          Orden en que aparecen las secciones del CV generado (después del nombre y datos de contacto).
+        </p>
+        <div className="space-y-1.5">
+          {ordenSecciones.map((seccion, i) => (
+            <div
+              key={seccion}
+              className="flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-800 border border-zinc-700"
+            >
+              <span className="text-sm text-zinc-200">{i + 1}. {SECCION_LABELS[seccion] ?? seccion}</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => moveSeccion(i, -1)}
+                  disabled={i === 0}
+                  className="w-7 h-7 flex items-center justify-center rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveSeccion(i, 1)}
+                  disabled={i === ordenSecciones.length - 1}
+                  className="w-7 h-7 flex items-center justify-center rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                >
+                  ↓
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Acciones */}
