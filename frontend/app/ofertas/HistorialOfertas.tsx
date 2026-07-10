@@ -18,6 +18,16 @@ type Job = {
   fuente: string;
 };
 
+type Seguimiento = { estado: string | null; archivado: boolean };
+
+const ESTADO_OPTIONS = [
+  { value: "", label: "Sin estado" },
+  { value: "enviado", label: "Enviado" },
+  { value: "contactado", label: "Contactado" },
+  { value: "entrevista", label: "Entrevista" },
+  { value: "rechazado", label: "Rechazado" },
+];
+
 type Recency = "all" | "1d" | "3d" | "7d" | "14d" | "30d";
 
 const RECENCY_OPTIONS: { value: Recency; label: string; days: number }[] = [
@@ -36,8 +46,30 @@ export default function HistorialOfertas() {
   const [recency, setRecency]               = useState<Recency>("all");
   const [fuenteFilter, setFuenteFilter]     = useState("");
   const [generadas, setGeneradas]           = useState<Set<string>>(new Set());
+  const [seguimiento, setSeguimiento]       = useState<Record<string, Seguimiento>>({});
+  const [mostrarArchivadas, setMostrarArchivadas] = useState(false);
 
-  useEffect(() => { loadJobs(); loadGeneradas(); }, []);
+  useEffect(() => { loadJobs(); loadGeneradas(); loadSeguimiento(); }, []);
+
+  async function loadSeguimiento() {
+    try {
+      const res = await fetch(`${API_BASE}/api/seguimiento`);
+      const data = await res.json();
+      setSeguimiento(data ?? {});
+    } catch {}
+  }
+
+  async function updateSeguimiento(jobId: string, patch: Partial<Seguimiento>) {
+    try {
+      const res = await fetch(`${API_BASE}/api/seguimiento/${jobId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json();
+      if (res.ok) setSeguimiento(s => ({ ...s, [jobId]: data.seguimiento }));
+    } catch {}
+  }
 
   async function loadJobs() {
     setLoading(true);
@@ -109,8 +141,12 @@ export default function HistorialOfertas() {
       jobs = jobs.filter(j => j.fuente === fuenteFilter);
     }
 
+    if (!mostrarArchivadas) {
+      jobs = jobs.filter(j => !seguimiento[j.id]?.archivado);
+    }
+
     return jobs;
-  }, [allJobs, search, locationFilter, recency, fuenteFilter]);
+  }, [allJobs, search, locationFilter, recency, fuenteFilter, mostrarArchivadas, seguimiento]);
 
   const hasFilters = search.trim() !== "" || locationFilter !== "" || recency !== "all" || fuenteFilter !== "";
 
@@ -131,12 +167,24 @@ export default function HistorialOfertas() {
           </p>
         </div>
         {!loading && allJobs.length > 0 && (
-          <button
-            onClick={handleClear}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition-colors"
-          >
-            Limpiar historial
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setMostrarArchivadas(v => !v)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                mostrarArchivadas
+                  ? "bg-violet-600/20 text-violet-300 border border-violet-500/30"
+                  : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+              }`}
+            >
+              {mostrarArchivadas ? "Ocultar archivadas" : "Mostrar archivadas"}
+            </button>
+            <button
+              onClick={handleClear}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition-colors"
+            >
+              Limpiar historial
+            </button>
+          </div>
         )}
       </div>
 
@@ -192,7 +240,15 @@ export default function HistorialOfertas() {
       {/* Lista */}
       {loading ? null : filteredJobs.length > 0 ? (
         <div className="space-y-3">
-          {filteredJobs.map(job => <JobCard key={job.id} job={job} generado={generadas.has(job.id)} />)}
+          {filteredJobs.map(job => (
+            <JobCard
+              key={job.id}
+              job={job}
+              generado={generadas.has(job.id)}
+              seguimiento={seguimiento[job.id] ?? { estado: null, archivado: false }}
+              onUpdate={(patch) => updateSeguimiento(job.id, patch)}
+            />
+          ))}
         </div>
       ) : allJobs.length > 0 ? (
         <p className="text-sm text-zinc-500 text-center py-10">
@@ -207,11 +263,18 @@ export default function HistorialOfertas() {
   );
 }
 
-function JobCard({ job, generado }: { job: Job; generado: boolean }) {
+function JobCard({
+  job, generado, seguimiento, onUpdate,
+}: {
+  job: Job;
+  generado: boolean;
+  seguimiento: Seguimiento;
+  onUpdate: (patch: Partial<Seguimiento>) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2">
+    <div className={`bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2 ${seguimiento.archivado ? "opacity-50" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -251,6 +314,22 @@ function JobCard({ job, generado }: { job: Job; generado: boolean }) {
           className="shrink-0 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
         >
           {expanded ? "Menos" : "Ver más"}
+        </button>
+      </div>
+
+      <div className="flex items-center gap-2 border-t border-zinc-800 pt-2">
+        <select
+          value={seguimiento.estado ?? ""}
+          onChange={e => onUpdate({ estado: e.target.value || null })}
+          className="bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-zinc-300 focus:outline-none focus:border-zinc-500"
+        >
+          {ESTADO_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <button
+          onClick={() => onUpdate({ archivado: !seguimiento.archivado })}
+          className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+        >
+          {seguimiento.archivado ? "Desarchivar" : "Archivar"}
         </button>
       </div>
 

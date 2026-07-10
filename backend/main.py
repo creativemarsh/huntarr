@@ -7,6 +7,7 @@ from controllers.search.controller import router as search_router
 from controllers.scraper.controller import router as scraper_router
 from controllers.ia.controller import router as ia_router
 from controllers.documentos.controller import router as documentos_router
+from controllers.seguimiento.controller import router as seguimiento_router
 
 app = FastAPI(title="Huntarr API")
 
@@ -25,3 +26,4 @@ app.include_router(search_router, prefix="/api")
 app.include_router(scraper_router, prefix="/api")
 app.include_router(ia_router, prefix="/api")
 app.include_router(documentos_router, prefix="/api")
+app.include_router(seguimiento_router, prefix="/api")
