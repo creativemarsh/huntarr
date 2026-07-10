@@ -35,8 +35,9 @@ export default function HistorialOfertas() {
   const [locationFilter, setLocationFilter] = useState("");
   const [recency, setRecency]               = useState<Recency>("all");
   const [fuenteFilter, setFuenteFilter]     = useState("");
+  const [generadas, setGeneradas]           = useState<Set<string>>(new Set());
 
-  useEffect(() => { loadJobs(); }, []);
+  useEffect(() => { loadJobs(); loadGeneradas(); }, []);
 
   async function loadJobs() {
     setLoading(true);
@@ -46,6 +47,14 @@ export default function HistorialOfertas() {
       setAllJobs(data);
     } catch {}
     setLoading(false);
+  }
+
+  async function loadGeneradas() {
+    try {
+      const res = await fetch(`${API_BASE}/api/documentos/generados`);
+      const data = await res.json();
+      setGeneradas(new Set<string>(data.ids ?? []));
+    } catch {}
   }
 
   async function handleClear() {
@@ -183,7 +192,7 @@ export default function HistorialOfertas() {
       {/* Lista */}
       {loading ? null : filteredJobs.length > 0 ? (
         <div className="space-y-3">
-          {filteredJobs.map(job => <JobCard key={job.id} job={job} />)}
+          {filteredJobs.map(job => <JobCard key={job.id} job={job} generado={generadas.has(job.id)} />)}
         </div>
       ) : allJobs.length > 0 ? (
         <p className="text-sm text-zinc-500 text-center py-10">
@@ -198,7 +207,7 @@ export default function HistorialOfertas() {
   );
 }
 
-function JobCard({ job }: { job: Job }) {
+function JobCard({ job, generado }: { job: Job; generado: boolean }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -221,6 +230,11 @@ function JobCard({ job }: { job: Job }) {
                   : "bg-zinc-700 text-zinc-300"
               }`}>
                 {job.fuente}
+              </span>
+            )}
+            {generado && (
+              <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-medium bg-emerald-900/60 text-emerald-300">
+                📄 CV generado
               </span>
             )}
           </div>

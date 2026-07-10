@@ -67,6 +67,11 @@ def idioma_sugerido(oferta_id: str):
     return {"idioma": idioma}
 
 
+@router.get("/documentos/generados")
+def documentos_generados():
+    return {"ids": sorted(generator.list_draft_ids())}
+
+
 @router.get("/documentos/{oferta_id}")
 def obtener_documento(oferta_id: str):
     draft = generator.load_draft(oferta_id)

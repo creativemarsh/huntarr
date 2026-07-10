@@ -111,6 +111,12 @@ def draft_path(oferta_id: str) -> Path:
     return DRAFTS_DIR / f"{oferta_id}.json"
 
 
+def list_draft_ids() -> set[str]:
+    if not DRAFTS_DIR.exists():
+        return set()
+    return {p.stem for p in DRAFTS_DIR.glob("*.json")}
+
+
 def load_draft(oferta_id: str) -> DocumentoDraft | None:
     path = draft_path(oferta_id)
     if not path.exists():

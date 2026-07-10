@@ -44,10 +44,15 @@ export default function IAPanel() {
   const [loading, setLoading]         = useState(true);
   const [modelInfo, setModelInfo]     = useState<{ proveedor: string; modelo: string } | null>(null);
   const [stale, setStale]             = useState(false);
+  const [generadas, setGeneradas]     = useState<Set<string>>(new Set());
   const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
     loadResults();
+    fetch(`${API_BASE}/api/documentos/generados`)
+      .then(r => r.json())
+      .then(d => setGeneradas(new Set<string>(d.ids ?? [])))
+      .catch(() => {});
     fetch(`${API_BASE}/api/ia/status`)
       .then(r => r.json())
       .then(s => { if (s.running) { setRunning(true); connectSSE(); } })
@@ -295,7 +300,7 @@ export default function IAPanel() {
       {!loading && filtered.length > 0 ? (
         <div className="space-y-3">
           {filtered.map(job => (
-            <ScoredJobCard key={job.id} job={job} onFeedback={handleFeedback} />
+            <ScoredJobCard key={job.id} job={job} onFeedback={handleFeedback} generado={generadas.has(job.id)} />
           ))}
         </div>
       ) : !loading && results.length > 0 ? (
@@ -311,9 +316,11 @@ export default function IAPanel() {
 function ScoredJobCard({
   job,
   onFeedback,
+  generado,
 }: {
   job: ScoredJob;
   onFeedback: (id: string, rating: "up" | "down") => void;
+  generado: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -333,6 +340,11 @@ function ScoredJobCard({
             <span className={`shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold border ${scoreBadge(job.score)}`}>
               {job.score} · {scoreLabel(job.score)}
             </span>
+            {generado && (
+              <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-medium bg-emerald-900/60 text-emerald-300">
+                📄 CV generado
+              </span>
+            )}
           </div>
           <p className="text-xs text-zinc-400 mt-0.5">
             {job.empresa}
