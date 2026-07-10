@@ -7,7 +7,7 @@ import requests as _requests
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from models.documento import DocumentoDraft
-from models.profile import ExperienciaItem, Profile
+from models.profile import EducacionItem, ExperienciaItem, Profile, ProyectoItem
 from services.llm.client import _load_config, chat_json
 
 ROOT = Path(__file__).parent.parent.parent
@@ -33,6 +33,10 @@ Resumen actual: {resumen}
 Skills: {skills}
 Experiencia:
 {experiencia_texto}
+Educación:
+{educacion_texto}
+Proyectos:
+{proyectos_texto}
 
 OFERTA:
 Título: {titulo}
@@ -48,6 +52,12 @@ Devuelve SOLO este JSON:
     ["bullet 1 de la experiencia 1", "bullet 2 de la experiencia 1"],
     ["bullet 1 de la experiencia 2"]
   ],
+  "educacion": [
+    {{"titulo": "<título/grado traducido al idioma>", "detalle": "<detalle traducido, o vacío>"}}
+  ],
+  "proyectos": [
+    {{"nombre": "<nombre traducido>", "bullets": ["<bullet traducido>"]}}
+  ],
   "skills": ["skill relevante 1", "skill relevante 2"],
   "carta": "<carta de presentación completa>"
 }}
@@ -58,6 +68,7 @@ REGLAS ESTRICTAS (no son opcionales):
 3. skills: de la lista de skills del candidato, selecciona y ordena las más relevantes para la oferta. NO agregues skills que el candidato no tiene.
 4. carta: 3 párrafos cortos, tono profesional pero cercano, SIN membrete ni datos de remitente/destinatario formales — solo saludo, cuerpo y cierre ("{nombre}" al final). Menciona 2-3 skills o logros concretos del candidato que calcen con la oferta. No exageres ni inventes experiencia.
 5. No copies ni parafrasees texto literal de la descripción de la oferta hacia el CV.
+6. educacion y proyectos: TODO el documento debe quedar en el MISMO idioma detectado — no dejes partes en el idioma original del CV. "educacion" debe tener EXACTAMENTE un objeto por cada educación listada arriba, en el MISMO ORDEN; traduce "titulo" y "detalle" al idioma detectado (institución, ubicación y fechas NO se traducen, se mantienen igual). "proyectos" debe tener EXACTAMENTE un objeto por cada proyecto listado arriba, en el MISMO ORDEN; traduce "nombre" y cada bullet al idioma detectado. No inventes contenido nuevo, solo traduce/adapta lo que ya existe.
 
 Devuelve SOLO el JSON, sin texto adicional."""
 
@@ -114,11 +125,34 @@ def _format_experiencia(profile: Profile) -> str:
     return "\n".join(lines)
 
 
+def _format_educacion(profile: Profile) -> str:
+    if not profile.educacion_detallada:
+        return "(sin educación registrada)"
+    lines = []
+    for i, edu in enumerate(profile.educacion_detallada):
+        lines.append(f"{i + 1}. {edu.titulo} — {edu.institucion} ({edu.fecha_inicio} - {edu.fecha_fin or 'Actualidad'})")
+        if edu.detalle:
+            lines.append(f"   {edu.detalle}")
+    return "\n".join(lines)
+
+
+def _format_proyectos(profile: Profile) -> str:
+    if not profile.proyectos:
+        return "(sin proyectos registrados)"
+    lines = []
+    for i, proy in enumerate(profile.proyectos):
+        lines.append(f"{i + 1}. {proy.nombre} ({proy.fecha})")
+        lines.extend(f"   - {b}" for b in proy.bullets)
+    return "\n".join(lines)
+
+
 def generate_draft(oferta: dict, profile: Profile) -> DocumentoDraft:
     prompt = _PROMPT.format(
         resumen=profile.resumen or "(sin resumen)",
         skills=", ".join(profile.skills) or "(sin skills registradas)",
         experiencia_texto=_format_experiencia(profile),
+        educacion_texto=_format_educacion(profile),
+        proyectos_texto=_format_proyectos(profile),
         titulo=oferta.get("titulo", ""),
         empresa=oferta.get("empresa", ""),
         descripcion=(oferta.get("descripcion", "") or "")[:3000],
@@ -143,6 +177,33 @@ def generate_draft(oferta: dict, profile: Profile) -> DocumentoDraft:
         bullets = [str(b).strip() for b in candidate if str(b).strip()] if candidate else []
         experiencia.append(ExperienciaItem(**{**exp.model_dump(), "bullets": bullets or exp.bullets}))
 
+    tailored_educacion = result.get("educacion", [])
+    educacion: list[EducacionItem] = []
+    for i, edu in enumerate(profile.educacion_detallada):
+        candidate = tailored_educacion[i] if i < len(tailored_educacion) else None
+        patch = {}
+        if isinstance(candidate, dict):
+            if str(candidate.get("titulo", "")).strip():
+                patch["titulo"] = str(candidate["titulo"]).strip()
+            if str(candidate.get("detalle", "")).strip():
+                patch["detalle"] = str(candidate["detalle"]).strip()
+        educacion.append(EducacionItem(**{**edu.model_dump(), **patch}))
+
+    tailored_proyectos = result.get("proyectos", [])
+    proyectos: list[ProyectoItem] = []
+    for i, proy in enumerate(profile.proyectos):
+        candidate = tailored_proyectos[i] if i < len(tailored_proyectos) else None
+        patch = {}
+        if isinstance(candidate, dict):
+            if str(candidate.get("nombre", "")).strip():
+                patch["nombre"] = str(candidate["nombre"]).strip()
+            candidate_bullets = candidate.get("bullets")
+            if isinstance(candidate_bullets, list):
+                bullets = [str(b).strip() for b in candidate_bullets if str(b).strip()]
+                if bullets:
+                    patch["bullets"] = bullets
+        proyectos.append(ProyectoItem(**{**proy.model_dump(), **patch}))
+
     skills_by_lower = {s.lower(): s for s in profile.skills}
     raw_skills = result.get("skills", [])
     skills = [skills_by_lower[s.lower()] for s in raw_skills if isinstance(s, str) and s.lower() in skills_by_lower]
@@ -156,8 +217,8 @@ def generate_draft(oferta: dict, profile: Profile) -> DocumentoDraft:
         idioma=idioma,
         resumen_perfil=str(result.get("resumen_perfil", "")).strip(),
         experiencia=experiencia,
-        educacion=list(profile.educacion_detallada),
-        proyectos=list(profile.proyectos),
+        educacion=educacion,
+        proyectos=proyectos,
         skills=skills,
         carta=str(result.get("carta", "")).strip(),
         generated_at=datetime.now().isoformat(),
