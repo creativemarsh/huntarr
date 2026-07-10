@@ -11,7 +11,7 @@ ROOT = Path(__file__).parent.parent.parent
 SEGUIMIENTO_PATH = ROOT / "data" / "state" / "seguimiento.json"
 
 
-def _load() -> dict:
+def load_seguimiento() -> dict:
     if not SEGUIMIENTO_PATH.exists():
         return {}
     try:
@@ -32,12 +32,12 @@ class SeguimientoUpdate(BaseModel):
 
 @router.get("/seguimiento")
 def get_seguimiento():
-    return _load()
+    return load_seguimiento()
 
 
 @router.post("/seguimiento/{job_id}")
 def set_seguimiento(job_id: str, body: SeguimientoUpdate):
-    data = _load()
+    data = load_seguimiento()
     entry = data.get(job_id, {"estado": None, "archivado": False})
     if body.estado is not None:
         entry["estado"] = body.estado or None

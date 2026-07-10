@@ -6,7 +6,7 @@ import ProviderStatus from "./ProviderStatus";
 
 const nav = [
   { href: "/configuracion", label: "Configuración", icon: "⚙️" },
-  { href: "/dashboard",     label: "Dashboard",     icon: "📊", disabled: true },
+  { href: "/dashboard",     label: "Dashboard",     icon: "📊" },
   { href: "/cv",            label: "Mi CV",          icon: "📄" },
   { href: "/ofertas",       label: "Ofertas",        icon: "💼" },
   { href: "/ia",            label: "IA",             icon: "🤖" },
@@ -24,18 +24,7 @@ export default function Sidebar() {
       </div>
 
       <nav className="flex-1 p-3 space-y-1">
-        {nav.map(({ href, label, icon, disabled }) => {
-          if (disabled) {
-            return (
-              <span
-                key={href}
-                className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-zinc-600 cursor-not-allowed select-none"
-              >
-                <span>{icon}</span>
-                <span>{label}</span>
-              </span>
-            );
-          }
+        {nav.map(({ href, label, icon }) => {
           const active = pathname === href;
           return (
             <Link
