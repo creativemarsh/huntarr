@@ -5,13 +5,22 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-import pandas as pd
 from jobspy import scrape_jobs
 
+from models.scraped_job import ScrapedJob
 from services.scraper import getonboard, firstjob
+from services.scraper.base import ScraperFn
 
 ROOT = Path(__file__).parent.parent.parent
 JOBS_PATH = ROOT / "data" / "state" / "jobs.json"
+
+# Registro central de fuentes propias. Agregar una fuente nueva = escribir un
+# módulo con una función que matchee `ScraperFn` (ver services/scraper/base.py)
+# y sumarla acá.
+SCRAPERS: list[tuple[str, ScraperFn]] = [
+    ("getonboard", getonboard.scrape),
+    ("firstjob", firstjob.scrape),
+]
 
 _lock = threading.Lock()
 
@@ -80,15 +89,8 @@ def _run(cfg: dict, terms: list[str]) -> None:
             with _lock:
                 _state["current_term"] = term
 
-            for df in _scrape_all(term, cfg):
-                if not df.empty:
-                    df = df[df["job_url"].apply(
-                        lambda u: bool(u) and str(u).strip() != "" and
-                        hashlib.md5(str(u).strip().encode()).hexdigest()[:12] not in existing_ids
-                    )]
-                jobs = _df_to_list(df)
-                for job in jobs:
-                    existing_ids.add(job["id"])
+            for scraped in _scrape_all(term, cfg):
+                for job in _to_job_dicts(scraped, existing_ids):
                     with _lock:
                         _state["jobs"].append(job)
 
@@ -160,16 +162,16 @@ def _save_jobs() -> None:
     JOBS_PATH.write_text(json.dumps(existing, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-
-
 def _scrape_all(term: str, cfg: dict):
+    """Yield la lista `ScrapedJob` de cada fuente, una por vez. Una fuente que
+    lanza excepción (falla de red o violación del contrato) se loguea y se
+    salta — no tumba el resto ni desaparece en silencio."""
     location = cfg.get("ubicacion", "Chile")
     hours = cfg.get("horas_atras", 168)
     results = cfg.get("resultados_por_termino", 25)
 
-    # Indeed + LinkedIn
     try:
-        yield scrape_jobs(
+        df = scrape_jobs(
             site_name=["indeed", "linkedin"],
             search_term=f'"{term}"',
             location=location,
@@ -178,66 +180,63 @@ def _scrape_all(term: str, cfg: dict):
             country_indeed="Chile",
             linkedin_fetch_description=True,
         )
-    except Exception:
-        yield pd.DataFrame()
+        yield _from_jobspy_df(df)
+    except Exception as e:
+        print(f"[scraper:jobspy] failed: {e}")
+        yield []
 
-    time.sleep(2)
-
-    # GetOnBoard (Chilean job board — public API)
-    yield getonboard.scrape(term, results, location)
-
-    time.sleep(2)
-
-    # FirstJob (Chilean junior/internship board — HTML scraping)
-    yield firstjob.scrape(term, results, location)
+    for name, fn in SCRAPERS:
+        time.sleep(2)
+        try:
+            yield fn(term, results, location, hours)
+        except Exception as e:
+            print(f"[scraper:{name}] failed: {e}")
+            yield []
 
 
-
-def _df_to_list(df: pd.DataFrame) -> list[dict]:
-    result = []
+def _from_jobspy_df(df) -> list[ScrapedJob]:
+    """Adapta el DataFrame de jobspy (librería externa) al contrato ScrapedJob."""
+    if df is None or df.empty:
+        return []
+    out: list[ScrapedJob] = []
     for _, row in df.iterrows():
         url = str(row.get("job_url", "")).strip()
         if not url:
             continue
-        result.append({
-            "id": hashlib.md5(url.encode()).hexdigest()[:12],
-            "titulo": str(row.get("title", "")),
-            "empresa": str(row.get("company", "")),
-            "ubicacion": str(row.get("location", "")),
-            "url": url,
-            "descripcion": str(row.get("description", ""))[:8000],
+        out.append(ScrapedJob(
+            job_url=url,
+            title=str(row.get("title", "")),
+            company=str(row.get("company", "")),
+            location=str(row.get("location", "")),
+            description=str(row.get("description", ""))[:8000],
+            date_posted=row.get("date_posted"),
+            is_remote=bool(row.get("is_remote", False)),
+            min_amount=row.get("min_amount"),
+            max_amount=row.get("max_amount"),
+            site=str(row.get("site", "")),
+        ))
+    return out
+
+
+def _to_job_dicts(scraped: list[ScrapedJob], existing_ids: set) -> list[dict]:
+    out: list[dict] = []
+    for sj in scraped:
+        job_id = hashlib.md5(sj.job_url.encode()).hexdigest()[:12]
+        if job_id in existing_ids:
+            continue
+        existing_ids.add(job_id)
+        out.append({
+            "id": job_id,
+            "titulo": sj.title,
+            "empresa": sj.company,
+            "ubicacion": sj.location,
+            "url": sj.job_url,
+            "descripcion": sj.description,
             "fecha_scrape": datetime.now().isoformat(),
-            "fecha_publicacion": _safe_date(row.get("date_posted")),
-            "salario_min": _safe_float(row.get("min_amount")),
-            "salario_max": _safe_float(row.get("max_amount")),
-            "es_remoto": bool(row.get("is_remote", False)),
-            "fuente": str(row.get("site", "")),
+            "fecha_publicacion": sj.date_posted,
+            "salario_min": sj.min_amount,
+            "salario_max": sj.max_amount,
+            "es_remoto": sj.is_remote,
+            "fuente": sj.site,
         })
-    return result
-
-
-def _safe_date(val) -> str | None:
-    if val is None:
-        return None
-    try:
-        if pd.isna(val):
-            return None
-    except Exception:
-        pass
-    try:
-        if hasattr(val, "isoformat"):
-            return val.isoformat()
-        return str(val)
-    except Exception:
-        return None
-
-
-def _safe_float(val) -> float | None:
-    try:
-        if val is None:
-            return None
-        import math
-        f = float(val)
-        return None if (math.isnan(f) or math.isinf(f)) else f
-    except (ValueError, TypeError):
-        return None
+    return out

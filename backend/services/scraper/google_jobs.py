@@ -4,14 +4,14 @@ import json
 import time
 from urllib.parse import quote_plus
 
-import pandas as pd
+from models.scraped_job import ScrapedJob
 
 
-def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
+def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> list[ScrapedJob]:
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        return pd.DataFrame()
+        return []
 
     query = f"{term} empleos {ubicacion}"
     url = f"https://www.google.com/search?q={quote_plus(query)}&hl=es&gl=cl&ibp=htl;jobs"
@@ -33,7 +33,7 @@ def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
             rows = page.evaluate(_EXTRACT_JS)
             browser.close()
     except Exception:
-        return pd.DataFrame()
+        return []
 
     if not rows:
         import os
@@ -49,9 +49,9 @@ def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
                         b2.close()
                 except Exception:
                     pass
-        return pd.DataFrame()
+        return []
 
-    clean: list[dict] = []
+    clean: list[ScrapedJob] = []
     for job in rows[:results]:
         title = job.get("title", "").strip()
         company = job.get("company", "").strip()
@@ -60,20 +60,20 @@ def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
         job_url = job.get("url", "").strip()
         if not title or not job_url:
             continue
-        clean.append({
-            "job_url": job_url,
-            "title": title,
-            "company": company,
-            "location": location,
-            "description": description,
-            "date_posted": None,
-            "is_remote": "remoto" in location.lower() or "remote" in location.lower(),
-            "min_amount": None,
-            "max_amount": None,
-            "site": "google",
-        })
+        clean.append(ScrapedJob(
+            job_url=job_url,
+            title=title,
+            company=company,
+            location=location,
+            description=description,
+            date_posted=None,
+            is_remote="remoto" in location.lower() or "remote" in location.lower(),
+            min_amount=None,
+            max_amount=None,
+            site="google",
+        ))
 
-    return pd.DataFrame(clean) if clean else pd.DataFrame()
+    return clean
 
 
 _EXTRACT_JS = """

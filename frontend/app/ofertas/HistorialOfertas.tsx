@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { API_BASE } from "../lib/api";
+import { Seguimiento, ESTADO_OPTIONS, fetchSeguimiento, postSeguimiento } from "../lib/seguimiento";
 
 type Job = {
   id: string;
@@ -17,16 +18,6 @@ type Job = {
   salario_max: number | null;
   fuente: string;
 };
-
-type Seguimiento = { estado: string | null; archivado: boolean };
-
-const ESTADO_OPTIONS = [
-  { value: "", label: "Sin estado" },
-  { value: "enviado", label: "Enviado" },
-  { value: "contactado", label: "Contactado" },
-  { value: "entrevista", label: "Entrevista" },
-  { value: "rechazado", label: "Rechazado" },
-];
 
 type Recency = "all" | "1d" | "3d" | "7d" | "14d" | "30d";
 
@@ -64,21 +55,15 @@ export default function HistorialOfertas() {
 
   async function loadSeguimiento() {
     try {
-      const res = await fetch(`${API_BASE}/api/seguimiento`);
-      const data = await res.json();
+      const data = await fetchSeguimiento();
       setSeguimiento(data ?? {});
     } catch {}
   }
 
   async function updateSeguimiento(jobId: string, patch: Partial<Seguimiento>) {
     try {
-      const res = await fetch(`${API_BASE}/api/seguimiento/${jobId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      const data = await res.json();
-      if (res.ok) setSeguimiento(s => ({ ...s, [jobId]: data.seguimiento }));
+      const updated = await postSeguimiento(jobId, patch);
+      setSeguimiento(s => ({ ...s, [jobId]: updated }));
     } catch {}
   }
 

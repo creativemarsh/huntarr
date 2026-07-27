@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import ServiceErrorHint from "../components/ServiceErrorHint";
 import { API_BASE } from "../lib/api";
+import { Seguimiento, ESTADO_OPTIONS, fetchSeguimiento, postSeguimiento } from "../lib/seguimiento";
 
 type ScoredJob = {
   id: string;
@@ -47,6 +48,7 @@ export default function IAPanel() {
   const [modelInfo, setModelInfo]     = useState<{ proveedor: string; modelo: string } | null>(null);
   const [stale, setStale]             = useState(false);
   const [generadas, setGeneradas]     = useState<Set<string>>(new Set());
+  const [seguimiento, setSeguimiento] = useState<Record<string, Seguimiento>>({});
   const [selected, setSelected]       = useState<Set<string>>(new Set());
   const [batchRunning, setBatchRunning] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
@@ -59,6 +61,7 @@ export default function IAPanel() {
   useEffect(() => {
     loadResults();
     loadGeneradas();
+    loadSeguimiento();
     fetch(`${API_BASE}/api/ia/status`)
       .then(r => r.json())
       .then(s => { if (s.running) { setRunning(true); connectSSE(); } })
@@ -88,6 +91,20 @@ export default function IAPanel() {
       const res = await fetch(`${API_BASE}/api/documentos/generados`);
       const data = await res.json();
       setGeneradas(new Set<string>(data.ids ?? []));
+    } catch {}
+  }
+
+  async function loadSeguimiento() {
+    try {
+      const data = await fetchSeguimiento();
+      setSeguimiento(data ?? {});
+    } catch {}
+  }
+
+  async function updateSeguimiento(jobId: string, patch: Partial<Seguimiento>) {
+    try {
+      const updated = await postSeguimiento(jobId, patch);
+      setSeguimiento(s => ({ ...s, [jobId]: updated }));
     } catch {}
   }
 
@@ -456,6 +473,8 @@ export default function IAPanel() {
               generado={generadas.has(job.id)}
               selected={selected.has(job.id)}
               onToggleSelect={() => toggleSelect(job.id)}
+              seguimiento={seguimiento[job.id] ?? { estado: null, archivado: false }}
+              onUpdateSeguimiento={(patch) => updateSeguimiento(job.id, patch)}
             />
           ))}
         </div>
@@ -475,12 +494,16 @@ function ScoredJobCard({
   generado,
   selected,
   onToggleSelect,
+  seguimiento,
+  onUpdateSeguimiento,
 }: {
   job: ScoredJob;
   onFeedback: (id: string, rating: "up" | "down") => void;
   generado: boolean;
   selected: boolean;
   onToggleSelect: () => void;
+  seguimiento: Seguimiento;
+  onUpdateSeguimiento: (patch: Partial<Seguimiento>) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -560,7 +583,14 @@ function ScoredJobCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-end border-t border-zinc-800 pt-2">
+      <div className="flex items-center justify-between gap-2 border-t border-zinc-800 pt-2">
+        <select
+          value={seguimiento.estado ?? ""}
+          onChange={e => onUpdateSeguimiento({ estado: e.target.value || null })}
+          className="bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-zinc-300 focus:outline-none focus:border-zinc-500"
+        >
+          {ESTADO_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
         <Link
           href={`/postulacion/${job.id}`}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-violet-600/20 hover:text-violet-300 text-zinc-300 border border-zinc-700 hover:border-violet-500/40 transition-colors"

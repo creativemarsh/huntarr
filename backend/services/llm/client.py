@@ -133,8 +133,10 @@ def _chat_openrouter(model: str, prompt: str, json_mode: bool, cfg: dict) -> str
             if attempt <= MAX_RETRIES:
                 print(f"  ⏱ Timeout (intento {attempt}/{MAX_RETRIES + 1}), reintentando en {RETRY_DELAY}s...")
                 time.sleep(RETRY_DELAY)
-        except requests.exceptions.HTTPError:
-            raise
+        except requests.exceptions.HTTPError as e:
+            raise requests.exceptions.HTTPError(
+                f"{e} — {resp.text[:300]}", response=resp
+            ) from None
         except requests.exceptions.ConnectionError as e:
             last_error = e
             if attempt <= MAX_RETRIES:

@@ -17,27 +17,41 @@ print(f"Término: {TERM!r}  |  Ubicación: {LOCATION!r}")
 print(f"{'='*60}\n")
 
 
-def show(source: str, df):
-    if df is None or df.empty:
+def show(source: str, jobs):
+    """Acepta tanto un DataFrame (jobspy, fuente externa) como un
+    list[ScrapedJob] (fuentes propias que ya cumplen el contrato)."""
+    if jobs is None:
         print(f"[{source.upper():12s}]  0 resultados")
         return
-    print(f"[{source.upper():12s}]  {len(df)} resultado(s)")
-    for _, row in df.iterrows():
-        url    = str(row.get("job_url", row.get("url", "")) or "")
-        titulo = str(row.get("title", row.get("titulo", "")) or "").strip()
-        emp    = str(row.get("company", row.get("empresa", "")) or "").strip()
-        desc   = str(row.get("description", row.get("descripcion", "")) or "").strip()
-        print(f"  • {titulo} — {emp}  ({len(desc)} chars)")
-        if url:
-            print(f"    {url[:90]}")
+
+    if hasattr(jobs, "empty"):  # DataFrame de jobspy
+        if jobs.empty:
+            print(f"[{source.upper():12s}]  0 resultados")
+            return
+        rows = [
+            {"url": str(r.get("job_url", "")), "titulo": str(r.get("title", "")),
+             "empresa": str(r.get("company", "")), "desc": str(r.get("description", ""))}
+            for _, r in jobs.iterrows()
+        ]
+    else:  # list[ScrapedJob]
+        if not jobs:
+            print(f"[{source.upper():12s}]  0 resultados")
+            return
+        rows = [
+            {"url": j.job_url, "titulo": j.title, "empresa": j.company, "desc": j.description}
+            for j in jobs
+        ]
+
+    print(f"[{source.upper():12s}]  {len(rows)} resultado(s)")
+    for r in rows:
+        print(f"  • {r['titulo']} — {r['empresa']}  ({len(r['desc'])} chars)")
+        if r["url"]:
+            print(f"    {r['url'][:90]}")
     # Descripción completa del primer resultado con descripción
-    for _, row in df.iterrows():
-        desc = str(row.get("description", row.get("descripcion", "")) or "").strip()
-        if desc:
-            titulo = str(row.get("title", row.get("titulo", "")) or "").strip()
-            emp    = str(row.get("company", row.get("empresa", "")) or "").strip()
-            print(f"\n  --- DESCRIPCIÓN COMPLETA: {titulo} — {emp} ---")
-            print(f"  {desc[:1000]}")
+    for r in rows:
+        if r["desc"]:
+            print(f"\n  --- DESCRIPCIÓN COMPLETA: {r['titulo']} — {r['empresa']} ---")
+            print(f"  {r['desc'][:1000]}")
             break
     print()
 

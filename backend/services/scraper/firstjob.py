@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
 
-import pandas as pd
 import requests
 from bs4 import BeautifulSoup
+
+from models.scraped_job import ScrapedJob
 
 _BASE = "https://www.firstjob.me"
 _HEADERS = {
@@ -15,7 +15,7 @@ _HEADERS = {
 }
 
 
-def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
+def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> list[ScrapedJob]:
     try:
         r = requests.get(
             f"{_BASE}/ofertas",
@@ -25,14 +25,14 @@ def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
         )
         r.raise_for_status()
     except Exception:
-        return pd.DataFrame()
+        return []
 
     soup = BeautifulSoup(r.text, "html.parser")
     cards = soup.select(".card-job")
 
     term_words = [w for w in re.split(r"\W+", term.lower()) if len(w) > 2]
 
-    rows: list[dict] = []
+    rows: list[ScrapedJob] = []
     for card in cards:
         link_el = card.select_one("a[href]")
         if not link_el:
@@ -57,17 +57,17 @@ def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
         if len(rows) >= results:
             break
 
-        rows.append({
-            "job_url": job_url,
-            "title": title,
-            "company": company,
-            "location": location,
-            "description": description,
-            "date_posted": None,
-            "is_remote": False,
-            "min_amount": None,
-            "max_amount": None,
-            "site": "firstjob",
-        })
+        rows.append(ScrapedJob(
+            job_url=job_url,
+            title=title,
+            company=company,
+            location=location,
+            description=description,
+            date_posted=None,
+            is_remote=False,
+            min_amount=None,
+            max_amount=None,
+            site="firstjob",
+        ))
 
-    return pd.DataFrame(rows) if rows else pd.DataFrame()
+    return rows

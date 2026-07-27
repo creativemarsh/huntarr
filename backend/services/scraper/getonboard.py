@@ -5,8 +5,9 @@ import time
 from datetime import datetime
 from html.parser import HTMLParser
 
-import pandas as pd
 import requests
+
+from models.scraped_job import ScrapedJob
 
 _BASE = "https://www.getonbrd.com/api/v0"
 _HEADERS = {"Accept": "application/json", "User-Agent": "huntarr/1.0"}
@@ -63,12 +64,13 @@ def _company_name(company_id: int) -> str:
     return ""
 
 
-def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
+def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> list[ScrapedJob]:
     categories = _categories_for(term)
     per_cat = max(10, results // len(categories))
     term_words = [w for w in re.split(r"\W+", term.lower()) if len(w) > 2]
+    cutoff = time.time() - hours_old * 3600
 
-    rows: list[dict] = []
+    rows: list[ScrapedJob] = []
     seen: set[str] = set()
 
     for cat in categories:
@@ -96,14 +98,17 @@ def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
             if term_words and not any(w in title_lower for w in term_words):
                 continue
 
+            pub = attrs.get("published_at")
+            if pub is None or pub < cutoff:
+                continue
+
             seen.add(job_id)
 
             company_id = attrs.get("company", {}).get("data", {}).get("id")
             company = _company_name(int(company_id)) if company_id else ""
 
-            pub = attrs.get("published_at")
             try:
-                date_posted = datetime.fromtimestamp(pub).date().isoformat() if pub else None
+                date_posted = datetime.fromtimestamp(pub).date().isoformat()
             except Exception:
                 date_posted = None
 
@@ -115,21 +120,21 @@ def scrape(term: str, results: int, ubicacion: str) -> pd.DataFrame:
             if countries:
                 loc = countries[0] if isinstance(countries[0], str) else ubicacion
 
-            rows.append({
-                "job_url": f"https://www.getonbrd.com/jobs/{job_id}",
-                "title": title,
-                "company": company,
-                "location": loc,
-                "description": _strip_html(attrs.get("description", "")),
-                "date_posted": date_posted,
-                "is_remote": is_remote,
-                "min_amount": attrs.get("min_salary"),
-                "max_amount": attrs.get("max_salary"),
-                "site": "getonboard",
-            })
+            rows.append(ScrapedJob(
+                job_url=f"https://www.getonbrd.com/jobs/{job_id}",
+                title=title,
+                company=company,
+                location=loc,
+                description=_strip_html(attrs.get("description", "")),
+                date_posted=date_posted,
+                is_remote=is_remote,
+                min_amount=attrs.get("min_salary"),
+                max_amount=attrs.get("max_salary"),
+                site="getonboard",
+            ))
 
         if len(rows) >= results:
             break
         time.sleep(0.5)
 
-    return pd.DataFrame(rows[:results]) if rows else pd.DataFrame()
+    return rows[:results]
