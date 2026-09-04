@@ -5,6 +5,7 @@ import time
 from urllib.parse import quote_plus
 
 from models.scraped_job import ScrapedJob
+from services.scraper.debug import log_request
 
 
 def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> list[ScrapedJob]:
@@ -16,6 +17,7 @@ def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> lis
     query = f"{term} empleos {ubicacion}"
     url = f"https://www.google.com/search?q={quote_plus(query)}&hl=es&gl=cl&ibp=htl;jobs"
 
+    started = time.time()
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
@@ -26,13 +28,15 @@ def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> lis
                            "Chrome/120.0.0.0 Safari/537.36",
             )
             page = context.new_page()
-            page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+            response = page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+            status = response.status if response else None
             # Wait for jobs panel to populate
             page.wait_for_timeout(4_000)
 
             rows = page.evaluate(_EXTRACT_JS)
             browser.close()
     except Exception:
+        log_request("google", url, None, (time.time() - started) * 1000, 0, 0)
         return []
 
     if not rows:
@@ -49,6 +53,7 @@ def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> lis
                         b2.close()
                 except Exception:
                     pass
+        log_request("google", url, status, (time.time() - started) * 1000, 0, 0)
         return []
 
     clean: list[ScrapedJob] = []
@@ -73,6 +78,7 @@ def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> lis
             site="google",
         ))
 
+    log_request("google", url, status, (time.time() - started) * 1000, raw_count=len(rows), kept_count=len(clean))
     return clean
 
 

@@ -59,13 +59,20 @@ export default function IAPanel() {
   const batchEsRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
-    loadResults();
-    loadGeneradas();
-    loadSeguimiento();
     fetch(`${API_BASE}/api/ia/status`)
       .then(r => r.json())
-      .then(s => { if (s.running) { setRunning(true); connectSSE(); } })
-      .catch(() => {});
+      .then(s => {
+        if (s.running) {
+          setRunning(true);
+          setLoading(false);
+          connectSSE();
+        } else {
+          loadResults();
+        }
+      })
+      .catch(() => { loadResults(); });
+    loadGeneradas();
+    loadSeguimiento();
     fetch(`${API_BASE}/api/config`)
       .then(r => r.json())
       .then(d => setModelInfo({ proveedor: d.proveedor, modelo: d.modelo_filtro }))
@@ -250,8 +257,8 @@ export default function IAPanel() {
   }
 
   const filtered = useMemo(() => {
-    return results.filter(r => r.score >= minScore);
-  }, [results, minScore]);
+    return results.filter(r => r.score >= minScore && !seguimiento[r.id]?.archivado);
+  }, [results, minScore, seguimiento]);
 
   const counts = useMemo(() => ({
     top: results.filter(r => r.score >= 80).length,

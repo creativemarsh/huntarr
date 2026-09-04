@@ -8,8 +8,9 @@ from pathlib import Path
 from jobspy import scrape_jobs
 
 from models.scraped_job import ScrapedJob
-from services.scraper import getonboard, firstjob
+from services.scraper import getonboard, firstjob, google_jobs
 from services.scraper.base import ScraperFn
+from services.scraper.debug import log_request
 
 ROOT = Path(__file__).parent.parent.parent
 JOBS_PATH = ROOT / "data" / "state" / "jobs.json"
@@ -171,16 +172,7 @@ def _scrape_all(term: str, cfg: dict):
     results = cfg.get("resultados_por_termino", 25)
 
     try:
-        df = scrape_jobs(
-            site_name=["indeed", "linkedin"],
-            search_term=f'"{term}"',
-            location=location,
-            hours_old=hours,
-            results_wanted=results,
-            country_indeed="Chile",
-            linkedin_fetch_description=True,
-        )
-        yield _from_jobspy_df(df)
+        yield _run_jobspy(term, results, location, hours)
     except Exception as e:
         print(f"[scraper:jobspy] failed: {e}")
         yield []
@@ -192,6 +184,39 @@ def _scrape_all(term: str, cfg: dict):
         except Exception as e:
             print(f"[scraper:{name}] failed: {e}")
             yield []
+
+
+def _run_jobspy(term: str, results: int, ubicacion: str, hours_old: int = 168) -> list[ScrapedJob]:
+    """Indeed + LinkedIn vía jobspy (librería externa). Se extrae a su propia
+    función para poder reutilizarla también desde DEBUG_SOURCES."""
+    kwargs = dict(
+        site_name=["indeed", "linkedin"],
+        search_term=f'"{term}"',
+        location=ubicacion,
+        hours_old=hours_old,
+        results_wanted=results,
+        country_indeed="Chile",
+        linkedin_fetch_description=True,
+    )
+    started = time.time()
+    df = scrape_jobs(**kwargs)
+    jobs = _from_jobspy_df(df)
+    # jobspy no expone las URLs reales que consulta (no loguea requests) —
+    # se deja constancia de los parámetros efectivos en su lugar.
+    pseudo_url = f"jobspy(search_term={term!r}, location={ubicacion!r}, hours_old={hours_old}, results_wanted={results})"
+    log_request("jobspy", pseudo_url, None, (time.time() - started) * 1000, len(df) if df is not None else 0, len(jobs))
+    return jobs
+
+
+# Fuentes disponibles para el panel de debug (services/scraper/debug.py +
+# controllers/scraper/controller.py) — incluye jobspy y google_jobs aunque
+# esta última no esté activa en el pipeline real (ver SCRAPERS arriba).
+DEBUG_SOURCES: dict[str, ScraperFn] = {
+    "jobspy": _run_jobspy,
+    "getonboard": getonboard.scrape,
+    "firstjob": firstjob.scrape,
+    "google_jobs": google_jobs.scrape,
+}
 
 
 def _from_jobspy_df(df) -> list[ScrapedJob]:

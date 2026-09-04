@@ -3,12 +3,21 @@ import json
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from services.scraper import scraper as scraper_svc
+from services.scraper import debug as scraper_debug
 from services.scorer import scorer as scorer_svc
 from services.search.config import load as load_search_cfg, get_search_terms
 
 router = APIRouter()
+
+
+class ScraperDebugRequest(BaseModel):
+    source: str
+    term: str
+    ubicacion: str = "Chile"
+    results: int = 10
 
 
 @router.post("/scraper/start")
@@ -80,3 +89,23 @@ async def scraper_events():
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.post("/scraper/debug")
+def debug_scraper(body: ScraperDebugRequest):
+    fn = scraper_svc.DEBUG_SOURCES.get(body.source)
+    if not fn:
+        raise HTTPException(400, f"Fuente desconocida: {body.source!r} (opciones: {list(scraper_svc.DEBUG_SOURCES)})")
+
+    with scraper_debug.capture() as entries:
+        try:
+            jobs = fn(body.term, body.results, body.ubicacion)
+            error = None
+        except Exception as e:
+            jobs, error = [], str(e)
+
+    return {
+        "jobs": [j.model_dump() for j in jobs],
+        "requests": entries,
+        "error": error,
+    }

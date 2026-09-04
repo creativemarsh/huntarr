@@ -10,6 +10,7 @@ const nav = [
   { href: "/cv",            label: "Mi CV",          icon: "📄" },
   { href: "/ofertas",       label: "Ofertas",        icon: "💼" },
   { href: "/ia",            label: "IA",             icon: "🤖" },
+  { href: "/scraper-debug", label: "Debug scrapers", icon: "🔍" },
 ];
 
 export default function Sidebar() {

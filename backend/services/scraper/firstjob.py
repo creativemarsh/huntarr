@@ -6,6 +6,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from models.scraped_job import ScrapedJob
+from services.scraper.debug import log_request
 
 _BASE = "https://www.firstjob.me"
 _HEADERS = {
@@ -25,6 +26,7 @@ def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> lis
         )
         r.raise_for_status()
     except Exception:
+        log_request("firstjob", f"{_BASE}/ofertas?q={term}", None, 0, 0, 0)
         return []
 
     soup = BeautifulSoup(r.text, "html.parser")
@@ -70,4 +72,8 @@ def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> lis
             site="firstjob",
         ))
 
+    log_request(
+        "firstjob", r.url, r.status_code, r.elapsed.total_seconds() * 1000,
+        raw_count=len(cards), kept_count=len(rows),
+    )
     return rows

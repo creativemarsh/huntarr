@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 import requests
 
 from models.scraped_job import ScrapedJob
+from services.scraper.debug import log_request
 
 _BASE = "https://www.getonbrd.com/api/v0"
 _HEADERS = {"Accept": "application/json", "User-Agent": "huntarr/1.0"}
@@ -74,6 +75,7 @@ def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> lis
     seen: set[str] = set()
 
     for cat in categories:
+        attempted_url = f"{_BASE}/categories/{cat}/jobs?per_page={per_cat}&page=1"
         try:
             r = requests.get(
                 f"{_BASE}/categories/{cat}/jobs",
@@ -83,9 +85,13 @@ def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> lis
             )
             r.raise_for_status()
         except Exception:
+            log_request("getonboard", attempted_url, None, 0, 0, 0)
             continue
 
-        for item in r.json().get("data", []):
+        data = r.json().get("data", [])
+        kept_before = len(rows)
+
+        for item in data:
             if item.get("type") != "job":
                 continue
             attrs = item.get("attributes", {})
@@ -132,6 +138,11 @@ def scrape(term: str, results: int, ubicacion: str, hours_old: int = 168) -> lis
                 max_amount=attrs.get("max_salary"),
                 site="getonboard",
             ))
+
+        log_request(
+            "getonboard", r.url, r.status_code, r.elapsed.total_seconds() * 1000,
+            raw_count=len(data), kept_count=len(rows) - kept_before,
+        )
 
         if len(rows) >= results:
             break
